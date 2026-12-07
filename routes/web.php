@@ -29,8 +29,45 @@ Route::middleware(['auth', 'role:Pembina'])->group(function () {
 Route::middleware(['auth', 'role:Siswa'])->group(function () {
     Route::get('/siswa/dashboard', function () {
         $user = auth()->user();
-        $pendaftarans = \App\Models\Pendaftaran::with('ekstrakurikuler')->where('siswa_id', $user->id)->get();
-        return view('siswa.dashboard', compact('user', 'pendaftarans'));
+        $pendaftarans = \App\Models\Pendaftaran::with([
+            'ekstrakurikuler.jadwals.ruangan',
+            'ekstrakurikuler.pembina',
+            'ekstrakurikuler.ruangan',
+        ])->where('siswa_id', $user->id)->get()->filter(fn ($p) => $p->ekstrakurikuler !== null);
+
+        $dayOrder = ['Senin' => 1, 'Selasa' => 2, 'Rabu' => 3, 'Kamis' => 4, 'Jumat' => 5, 'Sabtu' => 6, 'Minggu' => 7];
+        $dayMap = [
+            'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu', 'Sunday' => 'Minggu',
+        ];
+        $hariIni = $dayMap[now('Asia/Jakarta')->format('l')] ?? 'Senin';
+        $todayIdx = $dayOrder[$hariIni] ?? 1;
+
+        $allJadwals = $pendaftarans->where('status', 'Diterima')->flatMap(function ($p) {
+            $ekskul = $p->ekstrakurikuler;
+            return $ekskul->jadwals->map(function ($j) use ($ekskul) {
+                $j->setRelation('ekstrakurikuler', $ekskul);
+                $j->lokasi_display = $j->ruangan?->nama_ruangan
+                    ?? $ekskul->ruangan?->nama_ruangan
+                    ?? match (true) {
+                        in_array($ekskul->nama_ekskul, ['Futsal', 'Basket', 'Bola Voli', 'Sepak Bola', 'Paskibra']) => 'Lapangan Olahraga Sekolah',
+                        in_array($ekskul->nama_ekskul, ['Bulu Tangkis', 'Tenis Meja', 'Karate', 'Taekwondo', 'Pencak Silat']) => 'GOR / Aula Sekolah',
+                        in_array($ekskul->nama_ekskul, ['Seni Tari', 'Seni Teater', 'Seni Suara', 'Angklung', 'Gamelan', 'Perkusi', 'Seni Musik Modern', 'Band']) => 'Ruang Seni & Budaya',
+                        default => 'Ruang Kegiatan Sekolah',
+                    };
+                return $j;
+            });
+        })->values();
+
+        $jadwalHariIni = $allJadwals->where('hari', $hariIni)->sortBy('jam_mulai')->values();
+
+        $kegiatanBerikutnya = $jadwalHariIni->first() ?? $allJadwals->sortBy(function ($j) use ($dayOrder, $todayIdx) {
+            $idx = $dayOrder[$j->hari] ?? 7;
+            $diff = ($idx - $todayIdx + 7) % 7;
+            return sprintf('%d-%s', $diff, $j->jam_mulai);
+        })->first();
+
+        return view('siswa.dashboard', compact('user', 'pendaftarans', 'jadwalHariIni', 'kegiatanBerikutnya', 'hariIni'));
     })->name('siswa.dashboard');
     
     Route::get('/siswa/explore', [\App\Http\Controllers\ExploreController::class, 'index'])->name('siswa.explore');
