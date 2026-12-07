@@ -17,13 +17,24 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     })->name('admin.dashboard');
 });
 
-Route::middleware(['auth', 'role:Pembina'])->group(function () {
-    Route::get('/pembina/dashboard', function () {
-        return view('dashboard', ['title' => 'Pembina Dashboard']);
-    })->name('pembina.dashboard');
-    
+Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
+    Route::get('/pengajuan-anggota', [\App\Http\Controllers\PembinaDashboardController::class, 'index'])->name('pengajuan.index');
+    Route::post('/pengajuan-anggota/{id}/approve', [\App\Http\Controllers\PembinaDashboardController::class, 'approve'])->name('pengajuan.approve');
+    Route::post('/pengajuan-anggota/{id}/reject', [\App\Http\Controllers\PembinaDashboardController::class, 'reject'])->name('pengajuan.reject');
+
     Route::get('/attendance', [\App\Http\Controllers\AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('/attendance', [\App\Http\Controllers\AttendanceController::class, 'store'])->name('attendance.store');
+
+    Route::get('/kelola-kegiatan', [\App\Http\Controllers\KelolaKegiatanController::class, 'index'])->name('kelola-kegiatan.index');
+    Route::post('/kelola-kegiatan', [\App\Http\Controllers\KelolaKegiatanController::class, 'store'])->name('kelola-kegiatan.store');
+    Route::put('/kelola-kegiatan/{id}', [\App\Http\Controllers\KelolaKegiatanController::class, 'update'])->name('kelola-kegiatan.update');
+    Route::delete('/kelola-kegiatan/{id}', [\App\Http\Controllers\KelolaKegiatanController::class, 'destroy'])->name('kelola-kegiatan.destroy');
+});
+
+Route::middleware(['auth', 'role:Pembina'])->group(function () {
+    Route::get('/pembina/dashboard', [\App\Http\Controllers\PembinaDashboardController::class, 'index'])->name('pembina.dashboard');
+    Route::post('/pembina/pendaftaran/{id}/approve', [\App\Http\Controllers\PembinaDashboardController::class, 'approve'])->name('pembina.pendaftaran.approve');
+    Route::post('/pembina/pendaftaran/{id}/reject', [\App\Http\Controllers\PembinaDashboardController::class, 'reject'])->name('pembina.pendaftaran.reject');
 });
 
 Route::middleware(['auth', 'role:Siswa'])->group(function () {

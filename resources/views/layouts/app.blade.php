@@ -115,13 +115,29 @@
                         @endif
 
                         @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Pembina')
+                        @php
+                            $pendingCount = \App\Models\Pendaftaran::where('status', 'Menunggu')->count();
+                        @endphp
+                        <a href="{{ route('pengajuan.index') }}" class="flex items-center justify-between px-4 py-3 text-sm font-medium rounded-xl transition-all {{ request()->routeIs('pengajuan.*') ? 'bg-[#111827] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
+                            <span class="flex items-center">
+                                <svg class="mr-3 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                </svg>
+                                Pengajuan Anggota
+                            </span>
+                            @if($pendingCount > 0)
+                                <span class="px-2 py-0.5 text-[11px] font-bold rounded-full {{ request()->routeIs('pengajuan.*') ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ $pendingCount }}
+                                </span>
+                            @endif
+                        </a>
                         <a href="{{ route('attendance.index') }}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all {{ request()->routeIs('attendance.*') ? 'bg-[#111827] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
                             <svg class="mr-3 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             Attendance
                         </a>
-                        <a href="#" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all text-gray-600 hover:bg-gray-50 hover:text-gray-900">
+                        <a href="{{ route('kelola-kegiatan.index') }}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all {{ request()->routeIs('kelola-kegiatan.*') ? 'bg-[#111827] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
                             <svg class="mr-3 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                             </svg>
