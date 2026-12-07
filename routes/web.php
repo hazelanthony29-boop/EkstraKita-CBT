@@ -34,6 +34,7 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
     })->name('siswa.dashboard');
     
     Route::get('/siswa/explore', [\App\Http\Controllers\ExploreController::class, 'index'])->name('siswa.explore');
+    Route::get('/siswa/explore/{id}', [\App\Http\Controllers\ExploreController::class, 'show'])->name('siswa.explore.show');
     
     Route::get('/siswa/pendaftaran', [\App\Http\Controllers\PendaftaranController::class, 'create'])->name('siswa.pendaftaran');
     Route::post('/siswa/pendaftaran', [\App\Http\Controllers\PendaftaranController::class, 'store'])->name('siswa.pendaftaran.store');
