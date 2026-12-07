@@ -1,21 +1,27 @@
 <x-app-layout>
-    <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900">Profil Saya</h1>
-        <p class="text-sm text-gray-500 mt-2">Kelola data diri, pengaturan akun, dan lihat ikhtisar prestasi ekstrakurikuler milikmu</p>
+    <div class="mb-6 sm:mb-8">
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">Profil Saya</h1>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1.5 sm:mt-2">Kelola data diri, pengaturan akun, dan lihat ikhtisar prestasi ekstrakurikuler milikmu</p>
     </div>
 
+    @if(session('success'))
+        <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl mb-6 text-sm font-medium">
+            {{ session('success') }}
+        </div>
+    @endif
+
     <!-- Big Card Profile Info -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 mb-8">
-        <div class="flex items-center mb-8">
-            <div class="w-16 h-16 rounded-full bg-[#1e3a8a] text-white flex items-center justify-center font-bold text-2xl mr-4">
+    <div class="surface-card rounded-2xl p-5 sm:p-8 mb-6 sm:mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4 mb-6 sm:mb-8">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#111827] text-white flex items-center justify-center font-bold text-xl sm:text-2xl shrink-0 shadow-sm">
                 {{ substr($user->name, 0, 1) }}
             </div>
-            <div>
-                <h2 class="text-xl font-bold text-gray-900">{{ $user->name }}</h2>
-                <p class="text-sm text-gray-500 mt-1">
+            <div class="min-w-0">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 truncate">{{ $user->name }}</h2>
+                <p class="text-xs sm:text-sm text-gray-500 mt-1 break-words">
                     {{ $user->role }} 
                     @if($user->role === 'Siswa')
-                    • Rombel PPLG XI-4 
+                    • Kelas {{ $user->kelas ?? '-' }} • Rombel {{ $user->rombel ?? '-' }}
                     @endif
                     • {{ $user->role === 'Siswa' ? 'NIS' : 'NIP' }} : {{ $user->nip_nis ?? '-' }}
                 </p>
@@ -23,20 +29,20 @@
         </div>
 
         @if($user->role === 'Siswa')
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <!-- 2 Kegiatan -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <!-- Kegiatan Diikuti -->
             <div class="border border-gray-200 rounded-lg p-4 text-center">
-                <p class="text-xl font-bold text-[#1e3a8a]">2 Kegiatan</p>
+                <p class="text-xl font-bold text-[#111827]">{{ $pendaftarans->count() }} Kegiatan</p>
                 <p class="text-xs text-gray-500 mt-1">Diikuti</p>
             </div>
-            <!-- 12 Sesi -->
+            <!-- Kehadiran -->
             <div class="border border-gray-200 rounded-lg p-4 text-center">
-                <p class="text-xl font-bold text-[#1e3a8a]">12 Sesi</p>
+                <p class="text-xl font-bold text-[#111827]">{{ $totalKehadiran }} Sesi</p>
                 <p class="text-xs text-gray-500 mt-1">Kehadiran</p>
             </div>
-            <!-- 2 Prestasi -->
+            <!-- Prestasi -->
             <div class="border border-gray-200 rounded-lg p-4 text-center">
-                <p class="text-xl font-bold text-[#1e3a8a]">2 Prestasi</p>
+                <p class="text-xl font-bold text-[#111827]">{{ $totalPrestasi }} Prestasi</p>
                 <p class="text-xs text-gray-500 mt-1">Diraih</p>
             </div>
         </div>
@@ -49,23 +55,35 @@
         <div>
             <h3 class="text-lg font-bold text-gray-900 mb-4">Kegiatan yang Diikuti</h3>
             
-            <div class="space-y-4">
-                <div class="bg-white rounded-lg border border-gray-200 p-4 flex items-center">
-                    <div class="w-12 h-12 bg-gray-200 rounded-lg mr-4 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1599839619722-39751411ea63?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&q=80')"></div>
-                    <div>
-                        <h4 class="font-bold text-gray-900 text-sm">Badminton</h4>
-                        <span class="inline-block px-2 py-1 bg-blue-100 text-blue-800 text-[10px] font-semibold rounded mt-1">Ekstrakurikuler</span>
-                    </div>
+            @if($pendaftarans->count() > 0)
+                <div class="space-y-4">
+                    @foreach($pendaftarans as $daftar)
+                        @php
+                            $ekskul = $daftar->ekstrakurikuler;
+                            $isEkskul = $ekskul->kategori === 'Ekstrakurikuler';
+                        @endphp
+                        <a href="{{ route('siswa.explore.show', $ekskul->id) }}" class="bg-white rounded-lg border border-gray-200 p-4 flex items-center hover:bg-gray-50 transition">
+                            <img src="{{ $ekskul->logo ?: 'https://images.unsplash.com/photo-1542382103-60563faedec0?auto=format&fit=crop&w=100&q=80' }}" alt="{{ $ekskul->nama_ekskul }}" class="w-12 h-12 bg-gray-200 rounded-lg mr-4 object-cover shrink-0">
+                            <div>
+                                <h4 class="font-bold text-gray-900 text-sm">{{ $ekskul->nama_ekskul }}</h4>
+                                @if($isEkskul)
+                                    <span class="inline-block px-2 py-1 bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-semibold rounded mt-1">Ekstrakurikuler</span>
+                                @else
+                                    <span class="inline-block px-2 py-1 bg-purple-50 text-purple-700 border border-purple-200/70 text-[10px] font-semibold rounded mt-1">Seni &amp; Budaya</span>
+                                @endif
+                            </div>
+                        </a>
+                    @endforeach
                 </div>
-
-                <div class="bg-white rounded-lg border border-gray-200 p-4 flex items-center">
-                    <div class="w-12 h-12 bg-gray-200 rounded-lg mr-4 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1507676184212-d0330a15233c?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&q=80')"></div>
-                    <div>
-                        <h4 class="font-bold text-gray-900 text-sm">Seni Teater</h4>
-                        <span class="inline-block px-2 py-1 bg-purple-100 text-purple-800 text-[10px] font-semibold rounded mt-1">Seni & Budaya</span>
-                    </div>
+            @else
+                <div class="surface-card rounded-xl p-6 text-center">
+                    <p class="text-sm font-semibold text-gray-700 mb-1">Belum ada kegiatan yang diikuti</p>
+                    <p class="text-xs text-gray-500 mb-4">Yuk daftar 1 Ekstrakurikuler dan 1 Seni &amp; Budaya pilihanmu!</p>
+                    <a href="{{ route('siswa.explore') }}" class="inline-flex items-center px-4 py-2 bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-semibold rounded-xl transition">
+                        Jelajahi Kegiatan
+                    </a>
                 </div>
-            </div>
+            @endif
         </div>
         @endif
 
@@ -82,28 +100,22 @@
                     <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                 </a>
 
-                <a href="#" class="flex items-center justify-between bg-white rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition">
+                @php
+                    $isVerified = filled($user->name) && filled($user->nip_nis) && filled($user->rombel) && filled($user->kelas);
+                @endphp
+                <a href="{{ route('profile.verify') }}" class="flex items-center justify-between bg-white rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition">
                     <div class="flex items-center text-sm font-medium text-gray-700">
-                        <svg class="w-5 h-5 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
-                        Pengaturan Notifikasi
+                        <svg class="w-5 h-5 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        Verifikasi Ulang Akun
                     </div>
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                </a>
-
-                <a href="#" class="flex items-center justify-between bg-white rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition">
-                    <div class="flex items-center text-sm font-medium text-gray-700">
-                        <svg class="w-5 h-5 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        Riwayat Kegiatan
+                    <div class="flex items-center space-x-2">
+                        @if($isVerified)
+                            <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-green-50 text-green-700">Terverifikasi</span>
+                        @else
+                            <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700">Belum Lengkap</span>
+                        @endif
+                        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </div>
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                </a>
-
-                <a href="#" class="flex items-center justify-between bg-white rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition">
-                    <div class="flex items-center text-sm font-medium text-gray-700">
-                        <svg class="w-5 h-5 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                        Bantuan & Dukungan
-                    </div>
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                 </a>
 
                 <form method="POST" action="{{ route('logout') }}" class="mt-4">

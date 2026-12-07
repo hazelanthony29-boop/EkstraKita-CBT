@@ -27,15 +27,16 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        $request->session()->forget('url.intended');
 
         $user = $request->user();
         if ($user->role === 'Admin') {
-            return redirect()->intended(route('admin.dashboard', absolute: false));
+            return redirect()->route('admin.dashboard');
         } elseif ($user->role === 'Pembina') {
-            return redirect()->intended(route('pembina.dashboard', absolute: false));
+            return redirect()->route('pembina.dashboard');
         }
 
-        return redirect()->intended(route('siswa.dashboard', absolute: false));
+        return redirect()->route('siswa.dashboard');
     }
 
     /**
