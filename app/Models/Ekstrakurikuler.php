@@ -18,4 +18,14 @@ class Ekstrakurikuler extends Model
     {
         return $this->hasMany(Pendaftaran::class, 'ekskul_id');
     }
+
+    public function pembina()
+    {
+        return $this->belongsTo(User::class, 'pembina_id');
+    }
+
+    public function ruangan()
+    {
+        return $this->belongsTo(Ruangan::class, 'ruangan_id');
+    }
 }

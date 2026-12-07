@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             EkstraKitaSeeder::class,
+            ExploreDataSeeder::class,
+            DummyDataSeeder::class,
         ]);
     }
 }

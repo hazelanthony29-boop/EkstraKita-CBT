@@ -25,7 +25,7 @@ class EkstraKitaSeeder extends Seeder
             'ekskul_id' => $teater->id,
             'nama_kegiatan' => 'Latihan Rutin Teater',
             'hari' => 'Rabu',
-            'jam_mulai' => '16:00:00',
+            'jam_mulai' => '16:15:00',
             'jam_selesai' => '17:30:00',
         ]);
 
