@@ -1,3 +1,13 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer utilities {
+    .bg-sky-airy {
+        background: linear-gradient(180deg, #CFE4F7 0%, #EAF4FC 35%, #F8FBFF 72%, #FFFFFF 100%);
+        background-attachment: fixed;
+    }
+    .surface-card {
+        @apply bg-white/95 backdrop-blur-sm border border-[#E2EEF9] shadow-[0_8px_30px_rgba(14,116,204,0.06)];
+    }
+}

@@ -12,7 +12,17 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                sans: ['Manrope', ...defaultTheme.fontFamily.sans],
+            },
+            colors: {
+                ink: {
+                    DEFAULT: '#111827',
+                    hover: '#1F2937',
+                },
+                skybrand: {
+                    DEFAULT: '#3B82F6',
+                    light: '#E2EEF9',
+                },
             },
         },
     },
