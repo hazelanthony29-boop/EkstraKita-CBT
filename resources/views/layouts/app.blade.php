@@ -106,7 +106,7 @@
                             </svg>
                             Pendaftaran
                         </a>
-                        <a href="#" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all text-gray-600 hover:bg-gray-50 hover:text-gray-900">
+                        <a href="{{ route('schedule.index') }}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all {{ request()->routeIs('schedule.*') ? 'bg-[#111827] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
                             <svg class="mr-3 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>

@@ -88,6 +88,7 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
     Route::post('/siswa/pendaftaran', [\App\Http\Controllers\PendaftaranController::class, 'store'])->name('siswa.pendaftaran.store');
     Route::get('/siswa/attendance', [\App\Http\Controllers\AttendanceController::class, 'siswaIndex'])->name('siswa.attendance');
     Route::get('/siswa/attendance/export', [\App\Http\Controllers\AttendanceController::class, 'siswaExport'])->name('siswa.attendance.export');
+    Route::get('/schedule', [\App\Http\Controllers\ScheduleController::class, 'index'])->name('schedule.index');
 });
 
 Route::middleware('auth')->group(function () {
