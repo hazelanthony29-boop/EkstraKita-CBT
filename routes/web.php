@@ -37,6 +37,11 @@ Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
     Route::post('/ruangan', [\App\Http\Controllers\RuanganController::class, 'store'])->name('ruangan.store');
     Route::put('/ruangan/{id}', [\App\Http\Controllers\RuanganController::class, 'update'])->name('ruangan.update');
     Route::delete('/ruangan/{id}', [\App\Http\Controllers\RuanganController::class, 'destroy'])->name('ruangan.destroy');
+
+    Route::get('/pengumuman', [\App\Http\Controllers\PengumumanController::class, 'index'])->name('pengumuman.index');
+    Route::post('/pengumuman', [\App\Http\Controllers\PengumumanController::class, 'store'])->name('pengumuman.store');
+    Route::put('/pengumuman/{id}', [\App\Http\Controllers\PengumumanController::class, 'update'])->name('pengumuman.update');
+    Route::delete('/pengumuman/{id}', [\App\Http\Controllers\PengumumanController::class, 'destroy'])->name('pengumuman.destroy');
 });
 
 Route::middleware(['auth', 'role:Pembina'])->group(function () {
@@ -86,7 +91,21 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
             return sprintf('%d-%s', $diff, $j->jam_mulai);
         })->first();
 
-        return view('siswa.dashboard', compact('user', 'pendaftarans', 'jadwalHariIni', 'kegiatanBerikutnya', 'hariIni'));
+        // Ambil maksimal 5 pengumuman terbaru (pengumuman umum atau khusus ekskul yang diikuti siswa), urutkan prioritasnya
+        $acceptedEkskulIds = $pendaftarans->where('status', 'Diterima')->pluck('ekskul_id')->filter()->values();
+        $pengumumans = \App\Models\Pengumuman::with('ekstrakurikuler')
+            ->where(function ($q) use ($acceptedEkskulIds) {
+                $q->whereNull('ekskul_id');
+                if ($acceptedEkskulIds->isNotEmpty()) {
+                    $q->orWhereIn('ekskul_id', $acceptedEkskulIds);
+                }
+            })
+            ->orderByRaw("CASE level WHEN 'Mendesak' THEN 1 WHEN 'Penting' THEN 2 ELSE 3 END")
+            ->latest()
+            ->take(5)
+            ->get();
+
+        return view('siswa.dashboard', compact('user', 'pendaftarans', 'jadwalHariIni', 'kegiatanBerikutnya', 'hariIni', 'pengumumans'));
     })->name('siswa.dashboard');
     
     Route::get('/siswa/explore', [\App\Http\Controllers\ExploreController::class, 'index'])->name('siswa.explore');

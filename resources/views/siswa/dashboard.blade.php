@@ -162,17 +162,82 @@
                 <!-- Pengumuman Penting -->
                 <div>
                     <div class="bg-[#f5f3ff] border border-[#ddd6fe] rounded-2xl p-5 relative overflow-hidden">
-                        <div class="flex items-start">
-                            <div class="bg-white p-2 rounded-full shadow-sm text-purple-600 mr-4 shrink-0">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-                                </svg>
+                        <div class="flex items-center justify-between mb-3.5">
+                            <div class="flex items-center">
+                                <div class="bg-white p-2 rounded-full shadow-sm text-purple-600 mr-3 shrink-0">
+                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-purple-900 text-sm">Pengumuman</h4>
+                                    <p class="text-[11px] text-purple-600">Info terbaru kegiatanmu</p>
+                                </div>
                             </div>
-                            <div>
-                                <h4 class="font-bold text-purple-900 text-sm mb-1">Pengumuman Penting</h4>
-                                <p class="text-xs text-purple-700">Minggu depan akan ada penilaian mingguan!</p>
-                            </div>
+                            @if(isset($pengumumans) && $pengumumans->count() > 0)
+                                <span class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-white text-purple-700 border border-purple-200">
+                                    {{ $pengumumans->count() }}
+                                </span>
+                            @endif
                         </div>
+
+                        @if(isset($pengumumans) && $pengumumans->count() > 0)
+                            <div class="space-y-2.5">
+                                @foreach($pengumumans as $item)
+                                    @php
+                                        $itemStyle = match($item->level) {
+                                            'Mendesak' => [
+                                                'border' => 'border-l-4 border-l-red-500',
+                                                'badge' => 'bg-red-50 text-red-700 border-red-200',
+                                                'dot' => 'bg-red-500',
+                                            ],
+                                            'Penting' => [
+                                                'border' => 'border-l-4 border-l-amber-500',
+                                                'badge' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                                'dot' => 'bg-amber-500',
+                                            ],
+                                            default => [
+                                                'border' => 'border-l-4 border-l-sky-500',
+                                                'badge' => 'bg-sky-50 text-sky-700 border-sky-200',
+                                                'dot' => 'bg-sky-500',
+                                            ],
+                                        };
+                                    @endphp
+                                    <div x-data="{ expanded: false }" class="bg-white/95 border border-purple-100 {{ $itemStyle['border'] }} rounded-xl p-3.5 shadow-sm">
+                                        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border {{ $itemStyle['badge'] }}">
+                                                    <span class="w-1.5 h-1.5 rounded-full {{ $itemStyle['dot'] }}"></span>
+                                                    {{ $item->level }}
+                                                </span>
+                                                <span class="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                                                    {{ $item->ekstrakurikuler?->nama_ekskul ?? 'Umum' }}
+                                                </span>
+                                            </div>
+                                            <span class="text-[10px] text-gray-400">
+                                                {{ $item->created_at?->timezone('Asia/Jakarta')->format('d M') }}
+                                            </span>
+                                        </div>
+
+                                        <p class="text-xs font-bold text-gray-900 leading-snug">{{ $item->judul }}</p>
+                                        <p :class="expanded ? '' : 'line-clamp-2'" class="text-xs text-gray-600 mt-1 whitespace-pre-line leading-relaxed">{{ $item->isi }}</p>
+
+                                        @if(strlen($item->isi) > 90)
+                                            <button
+                                                type="button"
+                                                @click="expanded = !expanded"
+                                                class="mt-1.5 text-[11px] font-semibold text-purple-700 hover:underline"
+                                                x-text="expanded ? 'Tutup' : 'Baca selengkapnya'"
+                                            ></button>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="bg-white/70 rounded-xl p-4 text-center">
+                                <p class="text-xs font-medium text-purple-800">Belum ada pengumuman terbaru.</p>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
