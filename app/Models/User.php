@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * Model pengguna aplikasi (mendukung role Admin, Pembina, dan Siswa).
+ */
 #[Fillable(['name', 'email', 'password', 'role', 'nip_nis', 'rombel', 'kelas'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -18,7 +21,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Get the attributes that should be cast.
+     * Menentukan konversi tipe atribut model secara otomatis.
      *
      * @return array<string, string>
      */
