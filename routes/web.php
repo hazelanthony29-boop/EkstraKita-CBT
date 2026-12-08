@@ -32,6 +32,11 @@ Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
     Route::post('/kelola-kegiatan', [\App\Http\Controllers\KelolaKegiatanController::class, 'store'])->name('kelola-kegiatan.store');
     Route::put('/kelola-kegiatan/{id}', [\App\Http\Controllers\KelolaKegiatanController::class, 'update'])->name('kelola-kegiatan.update');
     Route::delete('/kelola-kegiatan/{id}', [\App\Http\Controllers\KelolaKegiatanController::class, 'destroy'])->name('kelola-kegiatan.destroy');
+
+    Route::get('/ruangan', [\App\Http\Controllers\RuanganController::class, 'index'])->name('ruangan.index');
+    Route::post('/ruangan', [\App\Http\Controllers\RuanganController::class, 'store'])->name('ruangan.store');
+    Route::put('/ruangan/{id}', [\App\Http\Controllers\RuanganController::class, 'update'])->name('ruangan.update');
+    Route::delete('/ruangan/{id}', [\App\Http\Controllers\RuanganController::class, 'destroy'])->name('ruangan.destroy');
 });
 
 Route::middleware(['auth', 'role:Pembina'])->group(function () {
