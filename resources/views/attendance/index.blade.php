@@ -155,11 +155,25 @@
                 </div>
             </div>
 
-            <div class="bg-sky-50 text-[#0F172A] px-4 py-2.5 rounded-lg text-sm font-medium flex items-center border border-blue-100">
-                <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                {{ $students->count() }} enrolled • Meeting 12
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="bg-sky-50 text-[#0F172A] px-4 py-2.5 rounded-lg text-sm font-medium flex items-center border border-blue-100">
+                    <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    {{ $students->count() }} enrolled • Meeting 12
+                </div>
+
+                @if($selectedEkskulId)
+                    <a
+                        href="{{ route('attendance.export', ['ekskul_id' => $selectedEkskulId, 'date' => $selectedDate]) }}"
+                        class="inline-flex items-center gap-2 bg-[#111827] hover:bg-[#1F2937] text-white rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition"
+                    >
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Export Data</span>
+                    </a>
+                @endif
             </div>
         </form>
 

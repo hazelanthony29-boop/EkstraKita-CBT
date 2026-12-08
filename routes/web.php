@@ -26,6 +26,7 @@ Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
     Route::post('/pengajuan-anggota/{id}/reject', [\App\Http\Controllers\PembinaDashboardController::class, 'reject'])->name('pengajuan.reject');
 
     Route::get('/attendance', [\App\Http\Controllers\AttendanceController::class, 'index'])->name('attendance.index');
+    Route::get('/attendance/export', [\App\Http\Controllers\AttendanceController::class, 'export'])->name('attendance.export');
     Route::post('/attendance', [\App\Http\Controllers\AttendanceController::class, 'store'])->name('attendance.store');
 
     Route::get('/kelola-kegiatan', [\App\Http\Controllers\KelolaKegiatanController::class, 'index'])->name('kelola-kegiatan.index');

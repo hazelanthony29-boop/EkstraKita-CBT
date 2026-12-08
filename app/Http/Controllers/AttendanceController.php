@@ -13,49 +13,170 @@ use App\Models\Absensi;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Controller untuk mengelola pencatatan absensi oleh Pembina/Admin serta riwayat & ekspor absensi Siswa.
+ */
 class AttendanceController extends Controller
 {
+    /**
+     * Menampilkan halaman input absensi untuk Pembina/Admin berdasarkan ekskul dan tanggal terpilih.
+     */
     public function index(Request $request): View
     {
+        $data = $this->resolveAttendanceData($request, false);
+
+        return view('attendance.index', [
+            'ekskuls' => $data['ekskuls'],
+            'selectedEkskulId' => $data['selectedEkskulId'],
+            'selectedDate' => $data['selectedDate'],
+            'students' => $data['students'],
+            'existingAbsensi' => $data['existingAbsensi'],
+            'jadwal' => $data['jadwal'],
+        ]);
+    }
+
+    /**
+     * Mengekspor rekap absensi siswa pada ekskul dan tanggal terpilih ke file CSV.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $data = $this->resolveAttendanceData($request, true);
+        $ekskul = $data['selectedEkskul'];
+        $selectedDate = $data['selectedDate'];
+        $students = $data['students'];
+        $existingAbsensi = $data['existingAbsensi'];
+
+        $counts = [
+            'Hadir' => 0,
+            'Izin' => 0,
+            'Sakit' => 0,
+            'Alpa' => 0,
+            'Belum Diisi' => 0,
+        ];
+
+        $rows = $students->values()->map(function ($student, $idx) use ($existingAbsensi, &$counts) {
+            $status = $existingAbsensi[$student->id] ?? 'Belum Diisi';
+            if (array_key_exists($status, $counts)) {
+                $counts[$status]++;
+            } else {
+                $counts['Belum Diisi']++;
+            }
+
+            $kelasRombel = trim(($student->kelas ?? '') . ' ' . ($student->rombel ?? ''));
+
+            return [
+                (string) ($idx + 1),
+                $student->name ?? '-',
+                $student->nip_nis ?: '-',
+                $kelasRombel !== '' ? $kelasRombel : '-',
+                $status,
+            ];
+        });
+
+        $slugEkskul = Str::slug($ekskul?->nama_ekskul ?: 'ekskul');
+        $filename = "absensi-{$slugEkskul}-{$selectedDate}.csv";
+        $pembinaName = $ekskul?->pembina?->name ?? Auth::user()->name ?? '-';
+
+        return response()->streamDownload(function () use ($ekskul, $selectedDate, $pembinaName, $students, $counts, $rows) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            $writeRow = function (array $cells) use ($handle) {
+                fputcsv($handle, array_map([$this, 'sanitizeCsvCell'], $cells));
+            };
+
+            $writeRow(['Laporan Absensi Ekstrakurikuler EkstraKita']);
+            $writeRow(['Nama Kegiatan', $ekskul?->nama_ekskul ?? '-']);
+            $writeRow(['Kategori', $ekskul?->kategori ?? '-']);
+            $writeRow(['Tanggal Pertemuan', $selectedDate]);
+            $writeRow(['Pembina', $pembinaName]);
+            $writeRow(['Tanggal Export', now('Asia/Jakarta')->format('d M Y H:i') . ' WIB']);
+            $writeRow([]);
+
+            $writeRow(['Ringkasan Absensi']);
+            $writeRow(['Total Siswa Terdaftar', $students->count()]);
+            $writeRow(['Hadir', $counts['Hadir']]);
+            $writeRow(['Izin', $counts['Izin']]);
+            $writeRow(['Sakit', $counts['Sakit']]);
+            $writeRow(['Alpa', $counts['Alpa']]);
+            $writeRow(['Belum Diisi', $counts['Belum Diisi']]);
+            $writeRow([]);
+
+            $writeRow(['No', 'Nama Siswa', 'NIS', 'Kelas / Rombel', 'Status']);
+            foreach ($rows as $row) {
+                $writeRow($row);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Mengambil daftar ekskul sesuai otorisasi role, daftar siswa terdaftar, dan peta status absensi pada tanggal terpilih.
+     */
+    private function resolveAttendanceData(Request $request, bool $enforceOwnership): array
+    {
         $user = Auth::user();
-        
-        // Admin sees all activities; Pembina sees only activities they manage
+
+        // Admin melihat semua ekskul; Pembina hanya melihat ekskul yang dibinanya
         $ekskuls = $user->role === 'Admin'
-            ? Ekstrakurikuler::orderBy('nama_ekskul')->get()
-            : Ekstrakurikuler::where('pembina_id', $user->id)->orderBy('nama_ekskul')->get();
-        
-        // Defaults
+            ? Ekstrakurikuler::with('pembina')->orderBy('nama_ekskul')->get()
+            : Ekstrakurikuler::with('pembina')->where('pembina_id', $user->id)->orderBy('nama_ekskul')->get();
+
         $selectedEkskulId = $request->input('ekskul_id', $ekskuls->first()->id ?? null);
         $selectedDate = $request->input('date', date('Y-m-d'));
 
+        $selectedEkskul = null;
         $students = collect();
         $existingAbsensi = [];
         $jadwal = null;
-        
-        if ($selectedEkskulId) {
-            // Get students enrolled in this extracurricular
-            $pendaftarans = Pendaftaran::where('ekskul_id', $selectedEkskulId)
-                                ->where('status', 'Diterima')
-                                ->get();
-                                
-            $studentIds = $pendaftarans->pluck('siswa_id');
-            $students = \App\Models\User::whereIn('id', $studentIds)->get();
 
-            // For simplicity, we grab the first schedule of this extracurricular
+        if ($selectedEkskulId) {
+            $selectedEkskul = Ekstrakurikuler::with('pembina')->find($selectedEkskulId);
+
+            if (!$selectedEkskul) {
+                abort(404);
+            }
+
+            // Pastikan Pembina hanya bisa mengakses atau mengekspor absensi ekskul miliknya sendiri
+            if ($enforceOwnership && $user->role === 'Pembina' && $selectedEkskul->pembina_id !== $user->id) {
+                abort(403, 'Unauthorized access.');
+            }
+
+            $studentIds = Pendaftaran::where('ekskul_id', $selectedEkskulId)
+                ->where('status', 'Diterima')
+                ->pluck('siswa_id');
+
+            $students = \App\Models\User::whereIn('id', $studentIds)
+                ->orderBy('name')
+                ->get();
+
             $jadwal = Jadwal::where('ekskul_id', $selectedEkskulId)->first();
 
             if ($jadwal) {
-                // Get existing attendance for this date
                 $absensi = Absensi::where('jadwal_id', $jadwal->id)
-                                  ->where('tanggal_absen', $selectedDate)
-                                  ->get();
+                    ->whereDate('tanggal_absen', $selectedDate)
+                    ->get();
                 $existingAbsensi = $absensi->keyBy('siswa_id')->map->status->toArray();
             }
         }
 
-        return view('attendance.index', compact('ekskuls', 'selectedEkskulId', 'selectedDate', 'students', 'existingAbsensi', 'jadwal'));
+        return [
+            'ekskuls' => $ekskuls,
+            'selectedEkskul' => $selectedEkskul,
+            'selectedEkskulId' => $selectedEkskulId,
+            'selectedDate' => $selectedDate,
+            'students' => $students,
+            'existingAbsensi' => $existingAbsensi,
+            'jadwal' => $jadwal,
+        ];
     }
 
+    /**
+     * Menyimpan atau memperbarui data absensi siswa untuk ekskul dan tanggal tertentu.
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -78,6 +199,7 @@ class AttendanceController extends Controller
             return back()->with('error', 'Tidak ada jadwal untuk ekstrakurikuler ini.');
         }
 
+        // Gunakan updateOrCreate agar input ulang di tanggal yang sama memperbarui status, bukan membuat duplikat
         foreach ($request->attendance as $siswa_id => $status) {
             if ($status) {
                 Absensi::updateOrCreate(
@@ -96,6 +218,9 @@ class AttendanceController extends Controller
         return back()->with('success', 'Absensi berhasil disimpan!');
     }
 
+    /**
+     * Menampilkan riwayat dan persentase kehadiran pribadi untuk Siswa (dengan filter bulan & ekskul).
+     */
     public function siswaIndex(Request $request): View
     {
         $user = Auth::user();
@@ -132,6 +257,7 @@ class AttendanceController extends Controller
             ];
         })->values();
 
+        // Tentukan bulan default: bulan berjalan jika ada datanya, atau bulan terbaru yang tersedia
         $currentYm = now('Asia/Jakarta')->format('Y-m');
         $defaultMonth = $availableMonthKeys->contains($currentYm)
             ? $currentYm
@@ -185,7 +311,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Export all attendance records for the authenticated student as a CSV file.
+     * Mengekspor seluruh riwayat kehadiran siswa yang sedang login ke format CSV.
      */
     public function siswaExport(): StreamedResponse
     {
@@ -207,14 +333,14 @@ class AttendanceController extends Controller
 
         return response()->streamDownload(function () use ($user, $kelasRombel, $summary, $statusKetentuan, $rows) {
             $handle = fopen('php://output', 'w');
-            // Write UTF-8 BOM so Excel recognizes UTF-8 characters cleanly
+            // Tulis UTF-8 BOM agar Excel membaca karakter dengan benar
             fwrite($handle, "\xEF\xBB\xBF");
 
             $writeRow = function (array $cells) use ($handle) {
                 fputcsv($handle, array_map([$this, 'sanitizeCsvCell'], $cells));
             };
 
-            // Student info header
+            // Header informasi biodata siswa
             $writeRow(['Laporan Kehadiran Siswa EkstraKita']);
             $writeRow(['Nama Siswa', $user->name ?? '-']);
             $writeRow(['NIS', $user->nip_nis ?: '-']);
@@ -222,7 +348,7 @@ class AttendanceController extends Controller
             $writeRow(['Tanggal Export', now('Asia/Jakarta')->format('d M Y H:i') . ' WIB']);
             $writeRow([]);
 
-            // Summary section
+            // Bagian ringkasan statistik kehadiran
             $writeRow(['Ringkasan Kehadiran']);
             $writeRow(['Hadir', $summary['hadirCount'] . ' Sesi']);
             $writeRow(['Tidak Hadir', $summary['tidakHadirCount'] . ' Sesi']);
@@ -232,7 +358,7 @@ class AttendanceController extends Controller
             $writeRow(['Keterangan', $statusKetentuan]);
             $writeRow([]);
 
-            // Attendance history table
+            // Tabel riwayat absensi per pertemuan
             $writeRow(['Tanggal', 'Nama Kegiatan', 'Kategori', 'Status']);
             foreach ($rows as $row) {
                 $writeRow([
@@ -250,7 +376,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Fetch all valid attendance records for a student ordered newest first.
+     * Mengambil seluruh catatan absensi yang valid milik siswa, diurutkan dari yang terbaru.
      */
     private function getSiswaAbsensi(int $siswaId): Collection
     {
@@ -264,7 +390,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Compute attendance counts and 75% threshold compliance from a collection of records.
+     * Menghitung jumlah hadir/izin/alpa serta status pemenuhan syarat minimal kehadiran 75%.
      */
     private function summarizeAbsensi(Collection $absensi): array
     {
@@ -285,7 +411,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Format a single attendance record for display and CSV export.
+     * Memformat satu baris data absensi untuk ditampilkan di tabel maupun diekspor ke CSV.
      */
     private function formatAttendanceRow(Absensi $absensi): array
     {
@@ -316,7 +442,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Prefix spreadsheet formula-triggering characters to prevent CSV formula injection.
+     * Menetralkan karakter pemicu rumus (=, +, -, @) di sel CSV untuk mencegah CSV Formula Injection.
      */
     private function sanitizeCsvCell(mixed $value): string
     {
