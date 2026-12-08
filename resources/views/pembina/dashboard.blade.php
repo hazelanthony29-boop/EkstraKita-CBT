@@ -60,8 +60,8 @@
     </div>
 
     <!-- Daftar Pengajuan Anggota Card -->
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div class="p-5 sm:p-6 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+        <div class="relative z-20 p-5 sm:p-6 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
                 <h2 class="text-lg font-bold text-gray-900">Daftar Pengajuan Anggota</h2>
                 <p class="text-xs text-gray-500 mt-0.5">Terima atau tolak pengajuan pendaftaran siswa pada kegiatanmu</p>
@@ -81,25 +81,151 @@
                     @endforeach
                 </div>
 
+                @php
+                    $filterEkskuls = $ekskuls->map(fn ($e) => [
+                        'id' => (string) $e->id,
+                        'nama' => $e->nama_ekskul,
+                        'kategori' => $e->kategori,
+                    ])->values();
+                @endphp
+
                 <!-- Ekskul & Search Filter -->
-                <form action="{{ route('pengajuan.index') }}" method="GET" class="flex flex-col sm:flex-row gap-2">
+                <form action="{{ route('pengajuan.index') }}" method="GET" id="pengajuan-filter-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <input type="hidden" name="status" value="{{ $statusFilter }}">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama / NIS..." class="w-full sm:w-44 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:ring-[#3B82F6] focus:border-[#3B82F6]">
-                    <select name="ekskul_id" onchange="this.form.submit()" class="w-full sm:w-44 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:ring-[#3B82F6] focus:border-[#3B82F6]">
-                        <option value="">Semua Kegiatan</option>
-                        @foreach($ekskuls as $ekskul)
-                            <option value="{{ $ekskul->id }}" {{ request('ekskul_id') == $ekskul->id ? 'selected' : '' }}>
-                                {{ $ekskul->nama_ekskul }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <div class="relative">
+                        <svg class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama / NIS..." class="w-full sm:w-44 pl-8 pr-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:ring-2 focus:ring-[#3B82F6]/20 focus:border-[#3B82F6] transition">
+                    </div>
+
+                    <!-- Custom Searchable Dropdown for Ekskul -->
+                    <div
+                        class="relative w-full sm:w-52"
+                        x-data="{
+                            open: false,
+                            search: '',
+                            selectedId: @js((string) request('ekskul_id', '')),
+                            items: @js($filterEkskuls),
+                            get selectedItem() {
+                                return this.items.find(i => i.id === this.selectedId) || null;
+                            },
+                            get filteredItems() {
+                                const q = this.search.toLowerCase().trim();
+                                if (!q) return this.items;
+                                return this.items.filter(i =>
+                                    i.nama.toLowerCase().includes(q) ||
+                                    i.kategori.toLowerCase().includes(q)
+                                );
+                            },
+                            selectItem(id) {
+                                this.selectedId = id;
+                                this.open = false;
+                                this.$nextTick(() => document.getElementById('pengajuan-filter-form').submit());
+                            }
+                        }"
+                        @click.outside="open = false"
+                        @keydown.escape.window="open = false"
+                    >
+                        <input type="hidden" name="ekskul_id" :value="selectedId">
+
+                        <button
+                            type="button"
+                            @click="open = !open"
+                            :class="open ? 'border-[#3B82F6] ring-2 ring-[#3B82F6]/15' : 'border-gray-200 hover:border-gray-300'"
+                            class="w-full px-3 py-2 bg-white border rounded-xl text-left flex items-center justify-between transition shadow-sm"
+                        >
+                            <div class="flex items-center space-x-2 min-w-0">
+                                <span class="w-5 h-5 rounded-md bg-sky-50 text-[#0F172A] flex items-center justify-center shrink-0">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                                    </svg>
+                                </span>
+                                <span class="text-xs font-semibold text-gray-800 truncate" x-text="selectedItem ? selectedItem.nama : 'Semua Kegiatan'"></span>
+                            </div>
+                            <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-1.5 transition-transform duration-200" :class="open ? 'rotate-180 text-[#111827]' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+
+                        <!-- Dropdown Panel -->
+                        <div
+                            x-show="open"
+                            x-cloak
+                            x-transition:enter="transition ease-out duration-150"
+                            x-transition:enter-start="opacity-0 -translate-y-1 scale-95"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="transition ease-in duration-100"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                            class="absolute right-0 z-30 mt-2 w-full sm:w-64 bg-white rounded-2xl border border-gray-100 shadow-xl overflow-hidden"
+                        >
+                            @if($ekskuls->count() > 4)
+                                <div class="p-2 border-b border-gray-100 bg-gray-50/70">
+                                    <div class="relative">
+                                        <svg class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                        </svg>
+                                        <input
+                                            type="text"
+                                            x-model="search"
+                                            placeholder="Cari kegiatan..."
+                                            class="w-full pl-8 pr-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs text-gray-900 focus:ring-[#3B82F6] focus:border-[#3B82F6]"
+                                        >
+                                    </div>
+                                </div>
+                            @endif
+
+                            <div class="p-1.5 max-h-64 overflow-y-auto space-y-0.5">
+                                <button
+                                    type="button"
+                                    @click="selectItem('')"
+                                    :class="selectedId === '' ? 'bg-sky-50/90 ring-1 ring-[#3B82F6]/25' : 'hover:bg-gray-50'"
+                                    class="w-full px-2.5 py-2 rounded-xl flex items-center justify-between text-left transition gap-2"
+                                >
+                                    <div class="flex items-center space-x-2 min-w-0">
+                                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-gray-100 text-gray-600 shrink-0">Semua</span>
+                                        <span class="text-xs font-semibold text-gray-900 truncate">Semua Kegiatan</span>
+                                    </div>
+                                    <svg x-show="selectedId === ''" class="w-3.5 h-3.5 text-[#111827] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                    </svg>
+                                </button>
+
+                                <template x-for="item in filteredItems" :key="item.id">
+                                    <button
+                                        type="button"
+                                        @click="selectItem(item.id)"
+                                        :class="selectedId === item.id ? 'bg-sky-50/90 ring-1 ring-[#3B82F6]/25' : 'hover:bg-gray-50'"
+                                        class="w-full px-2.5 py-2 rounded-xl flex items-center justify-between text-left transition gap-2"
+                                    >
+                                        <div class="flex items-center space-x-2 min-w-0">
+                                            <span
+                                                :class="item.kategori === 'Ekstrakurikuler' ? 'bg-sky-50 text-sky-700' : 'bg-purple-100 text-purple-700'"
+                                                class="px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0"
+                                                x-text="item.kategori === 'Ekstrakurikuler' ? 'Ekskul' : 'Senbud'"
+                                            ></span>
+                                            <span class="text-xs font-semibold text-gray-900 truncate" x-text="item.nama"></span>
+                                        </div>
+                                        <svg x-show="selectedId === item.id" class="w-3.5 h-3.5 text-[#111827] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </button>
+                                </template>
+
+                                <div x-show="filteredItems.length === 0" class="py-4 text-center text-xs text-gray-400">
+                                    Kegiatan tidak ditemukan.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </form>
             </div>
         </div>
 
         @if($pendaftarans->count() > 0)
             <!-- Desktop Table -->
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto rounded-b-2xl">
                 <table class="min-w-full divide-y divide-gray-100">
                     <thead class="bg-gray-50">
                         <tr>

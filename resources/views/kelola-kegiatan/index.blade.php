@@ -271,12 +271,76 @@
                             <input type="text" name="nama_ekskul" x-model="formData.nama_ekskul" required placeholder="Contoh: Futsal" class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-[#3B82F6] focus:border-[#3B82F6]">
                         </div>
 
-                        <div>
+                        @php
+                            $pembinaItems = $pembinas->map(fn ($p) => [
+                                'id' => (string) $p->id,
+                                'name' => $p->name,
+                                'role' => $p->role,
+                            ])->values();
+                        @endphp
+
+                        <!-- Custom Dropdown: Kategori -->
+                        <div
+                            class="relative"
+                            :class="open ? 'z-50' : 'z-20'"
+                            x-data="{
+                                open: false,
+                                options: [
+                                    { value: 'Ekstrakurikuler', label: 'Ekstrakurikuler', badge: 'Ekskul', badgeClass: 'bg-sky-50 text-sky-700' },
+                                    { value: 'Seni & Budaya', label: 'Seni & Budaya', badge: 'Senbud', badgeClass: 'bg-purple-100 text-purple-700' }
+                                ],
+                                get selectedOption() {
+                                    return this.options.find(o => o.value === formData.kategori) || this.options[0];
+                                }
+                            }"
+                            @click.outside="open = false"
+                        >
                             <label class="block text-xs font-bold text-gray-700 mb-1.5">Kategori</label>
-                            <select name="kategori" x-model="formData.kategori" required class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-[#3B82F6] focus:border-[#3B82F6]">
-                                <option value="Ekstrakurikuler">Ekstrakurikuler</option>
-                                <option value="Seni & Budaya">Seni &amp; Budaya</option>
-                            </select>
+                            <input type="hidden" name="kategori" :value="formData.kategori">
+
+                            <button
+                                type="button"
+                                @click="open = !open"
+                                :class="open ? 'border-[#3B82F6] ring-2 ring-[#3B82F6]/15' : 'border-gray-200 hover:border-gray-300'"
+                                class="w-full px-3.5 py-2.5 bg-white border rounded-xl text-left flex items-center justify-between transition shadow-sm"
+                            >
+                                <div class="flex items-center space-x-2 min-w-0">
+                                    <span :class="selectedOption.badgeClass" class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0" x-text="selectedOption.badge"></span>
+                                    <span class="text-sm font-semibold text-gray-900 truncate" x-text="selectedOption.label"></span>
+                                </div>
+                                <svg class="w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180 text-[#111827]' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <div
+                                x-show="open"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-150"
+                                x-transition:enter-start="opacity-0 -translate-y-1 scale-95"
+                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave="transition ease-in duration-100"
+                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                                class="absolute z-40 mt-2 w-full bg-white rounded-2xl border border-gray-100 shadow-xl overflow-hidden p-1.5 space-y-0.5"
+                            >
+                                <template x-for="opt in options" :key="opt.value">
+                                    <button
+                                        type="button"
+                                        @click="formData.kategori = opt.value; open = false"
+                                        :class="formData.kategori === opt.value ? 'bg-sky-50/90 ring-1 ring-[#3B82F6]/25' : 'hover:bg-gray-50'"
+                                        class="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left transition gap-2"
+                                    >
+                                        <div class="flex items-center space-x-2 min-w-0">
+                                            <span :class="opt.badgeClass" class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0" x-text="opt.badge"></span>
+                                            <span class="text-xs font-semibold text-gray-900 truncate" x-text="opt.label"></span>
+                                        </div>
+                                        <svg x-show="formData.kategori === opt.value" class="w-4 h-4 text-[#111827] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
                         </div>
                     </div>
 
@@ -286,24 +350,152 @@
                             <input type="text" name="lokasi" x-model="formData.lokasi" required placeholder="Contoh: Lapangan Futsal" class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-[#3B82F6] focus:border-[#3B82F6]">
                         </div>
 
-                        <div>
+                        <!-- Custom Dropdown: Pembina / Guru -->
+                        <div
+                            class="relative"
+                            :class="open ? 'z-50' : 'z-20'"
+                            x-data="{
+                                open: false,
+                                search: '',
+                                items: @js($pembinaItems),
+                                get selectedItem() {
+                                    return this.items.find(i => i.id === String(formData.pembina_id)) || null;
+                                },
+                                get filteredItems() {
+                                    const q = this.search.toLowerCase().trim();
+                                    if (!q) return this.items;
+                                    return this.items.filter(i =>
+                                        i.name.toLowerCase().includes(q) ||
+                                        i.role.toLowerCase().includes(q)
+                                    );
+                                }
+                            }"
+                            @click.outside="open = false"
+                        >
                             <label class="block text-xs font-bold text-gray-700 mb-1.5">Pembina / Guru</label>
-                            <select name="pembina_id" x-model="formData.pembina_id" class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-[#3B82F6] focus:border-[#3B82F6]">
-                                @foreach($pembinas as $p)
-                                    <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->role }})</option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="pembina_id" :value="formData.pembina_id">
+
+                            <button
+                                type="button"
+                                @click="open = !open"
+                                :class="open ? 'border-[#3B82F6] ring-2 ring-[#3B82F6]/15' : 'border-gray-200 hover:border-gray-300'"
+                                class="w-full px-3.5 py-2.5 bg-white border rounded-xl text-left flex items-center justify-between transition shadow-sm"
+                            >
+                                <div class="flex items-center space-x-2 min-w-0">
+                                    <span class="w-6 h-6 rounded-full bg-[#111827] text-white text-[10px] font-bold flex items-center justify-center shrink-0" x-text="selectedItem ? selectedItem.name.charAt(0).toUpperCase() : '?'"></span>
+                                    <span class="text-sm font-semibold text-gray-900 truncate" x-text="selectedItem ? selectedItem.name : 'Pilih Pembina...'"></span>
+                                </div>
+                                <svg class="w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180 text-[#111827]' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <div
+                                x-show="open"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-150"
+                                x-transition:enter-start="opacity-0 -translate-y-1 scale-95"
+                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave="transition ease-in duration-100"
+                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                                class="absolute z-40 mt-2 w-full bg-white rounded-2xl border border-gray-100 shadow-xl overflow-hidden"
+                            >
+                                @if($pembinas->count() > 4)
+                                    <div class="p-2 border-b border-gray-100 bg-gray-50/70">
+                                        <input
+                                            type="text"
+                                            x-model="search"
+                                            placeholder="Cari nama pembina..."
+                                            class="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs text-gray-900 focus:ring-[#3B82F6] focus:border-[#3B82F6]"
+                                        >
+                                    </div>
+                                @endif
+
+                                <div class="p-1.5 max-h-48 overflow-y-auto space-y-0.5">
+                                    <template x-for="item in filteredItems" :key="item.id">
+                                        <button
+                                            type="button"
+                                            @click="formData.pembina_id = item.id; open = false"
+                                            :class="String(formData.pembina_id) === item.id ? 'bg-sky-50/90 ring-1 ring-[#3B82F6]/25' : 'hover:bg-gray-50'"
+                                            class="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left transition gap-2"
+                                        >
+                                            <div class="flex items-center space-x-2 min-w-0">
+                                                <span class="w-6 h-6 rounded-full bg-gray-100 text-gray-700 text-[10px] font-bold flex items-center justify-center shrink-0" x-text="item.name.charAt(0).toUpperCase()"></span>
+                                                <div class="min-w-0">
+                                                    <p class="text-xs font-semibold text-gray-900 truncate" x-text="item.name"></p>
+                                                    <p class="text-[10px] text-gray-400 truncate" x-text="item.role"></p>
+                                                </div>
+                                            </div>
+                                            <svg x-show="String(formData.pembina_id) === item.id" class="w-4 h-4 text-[#111827] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        </button>
+                                    </template>
+                                    <div x-show="filteredItems.length === 0" class="py-3 text-center text-xs text-gray-400">
+                                        Pembina tidak ditemukan.
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
+                        <!-- Custom Dropdown: Hari Latihan -->
+                        <div
+                            class="relative"
+                            :class="open ? 'z-50' : 'z-10'"
+                            x-data="{
+                                open: false,
+                                days: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+                            }"
+                            @click.outside="open = false"
+                        >
                             <label class="block text-xs font-bold text-gray-700 mb-1.5">Hari Latihan</label>
-                            <select name="hari" x-model="formData.hari" required class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-[#3B82F6] focus:border-[#3B82F6]">
-                                @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $h)
-                                    <option value="{{ $h }}">{{ $h }}</option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="hari" :value="formData.hari">
+
+                            <button
+                                type="button"
+                                @click="open = !open"
+                                :class="open ? 'border-[#3B82F6] ring-2 ring-[#3B82F6]/15' : 'border-gray-200 hover:border-gray-300'"
+                                class="w-full px-3.5 py-2.5 bg-white border rounded-xl text-left flex items-center justify-between transition shadow-sm"
+                            >
+                                <div class="flex items-center space-x-2 min-w-0">
+                                    <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    <span class="text-sm font-semibold text-gray-900 truncate" x-text="formData.hari || 'Senin'"></span>
+                                </div>
+                                <svg class="w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180 text-[#111827]' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <div
+                                x-show="open"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-150"
+                                x-transition:enter-start="opacity-0 -translate-y-1 scale-95"
+                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave="transition ease-in duration-100"
+                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                                class="absolute z-40 mt-2 w-full bg-white rounded-2xl border border-gray-100 shadow-xl overflow-hidden p-1.5 max-h-48 overflow-y-auto space-y-0.5"
+                            >
+                                <template x-for="day in days" :key="day">
+                                    <button
+                                        type="button"
+                                        @click="formData.hari = day; open = false"
+                                        :class="formData.hari === day ? 'bg-sky-50/90 ring-1 ring-[#3B82F6]/25' : 'hover:bg-gray-50'"
+                                        class="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left transition"
+                                    >
+                                        <span class="text-xs font-semibold text-gray-900" x-text="day"></span>
+                                        <svg x-show="formData.hari === day" class="w-4 h-4 text-[#111827] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
                         </div>
 
                         <div>

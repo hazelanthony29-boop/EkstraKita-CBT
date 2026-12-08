@@ -7,13 +7,20 @@ use App\Models\Jadwal;
 use App\Models\Pendaftaran;
 use App\Models\Ekstrakurikuler;
 
+/**
+ * Controller untuk menampilkan jadwal terpadu kegiatan ekstrakurikuler sesuai role pengguna.
+ */
 class ScheduleController extends Controller
 {
+    /**
+     * Menampilkan jadwal mingguan (Senin–Sabtu) sesuai role pengguna dan mendeteksi bentrok jadwal siswa.
+     */
     public function index(Request $request)
     {
         $user = auth()->user();
         $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+        // Tentukan cakupan ekskul berdasarkan role: Siswa (yang diterima), Pembina (yang dibina), Admin (semua)
         if ($user->role === 'Siswa') {
             $ekskulIds = Pendaftaran::where('siswa_id', $user->id)
                 ->where('status', 'Diterima')
@@ -63,6 +70,7 @@ class ScheduleController extends Controller
             }
         }
 
+        // Tentukan tab hari aktif dari query string, atau pilih hari pertama yang memiliki jadwal
         $activeDay = $request->query('hari');
         if (!in_array($activeDay, $days)) {
             $activeDay = collect($days)->first(fn ($d) => ($jadwalsByDay->get($d)?->count() ?? 0) > 0) ?? 'Senin';

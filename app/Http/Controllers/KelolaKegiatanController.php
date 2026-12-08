@@ -9,8 +9,14 @@ use App\Models\Jadwal;
 use App\Models\Ruangan;
 use App\Models\User;
 
+/**
+ * Controller untuk mengelola data kegiatan ekstrakurikuler, jadwal utama, ruangan, dan pembina.
+ */
 class KelolaKegiatanController extends Controller
 {
+    /**
+     * Menampilkan daftar kegiatan ekstrakurikuler beserta ringkasan jadwal, lokasi, jumlah anggota, dan daftar pembina.
+     */
     public function index(Request $request)
     {
         $kategori = $request->query('kategori');
@@ -25,6 +31,7 @@ class KelolaKegiatanController extends Controller
 
         $kegiatans = $query->get();
 
+        // Susun ringkasan jadwal utama dan lokasi tampil untuk setiap kegiatan
         foreach ($kegiatans as $ekskul) {
             if ($ekskul->jadwals->count() > 0) {
                 $days = $ekskul->jadwals->pluck('hari')->unique()->toArray();
@@ -56,6 +63,9 @@ class KelolaKegiatanController extends Controller
         return view('kelola-kegiatan.index', compact('kegiatans', 'kategori', 'pembinas'));
     }
 
+    /**
+     * Menyimpan kegiatan ekstrakurikuler baru beserta master ruangan (jika belum ada) dan jadwal latihan awalnya.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -70,11 +80,13 @@ class KelolaKegiatanController extends Controller
             'foto' => 'nullable|image|max:2048',
         ]);
 
+        // Buat atau gunakan kembali data ruangan berdasarkan nama lokasi yang diinput
         $ruangan = Ruangan::firstOrCreate(
             ['nama_ruangan' => $validated['lokasi']],
             ['kode_ruangan' => strtoupper(Str::slug($validated['lokasi'], '_')), 'lokasi' => $validated['lokasi']]
         );
 
+        // Gunakan gambar default sesuai kategori jika admin/pembina tidak mengunggah foto
         $logoPath = $validated['kategori'] === 'Ekstrakurikuler'
             ? '/images/kegiatan/band.jpg'
             : '/images/kegiatan/seni-teater.jpg';
@@ -107,6 +119,9 @@ class KelolaKegiatanController extends Controller
         return back()->with('success', "Kegiatan {$ekskul->nama_ekskul} berhasil ditambahkan!");
     }
 
+    /**
+     * Memperbarui data kegiatan ekstrakurikuler, foto, ruangan, serta jadwal latihan pertamanya.
+     */
     public function update(Request $request, $id)
     {
         $ekskul = Ekstrakurikuler::findOrFail($id);
@@ -145,6 +160,7 @@ class KelolaKegiatanController extends Controller
             'logo' => $logoPath,
         ]);
 
+        // Perbarui jadwal pertama jika sudah ada, atau buat jadwal baru jika belum tersedia
         $firstJadwal = $ekskul->jadwals()->first();
         if ($firstJadwal) {
             $firstJadwal->update([
@@ -167,6 +183,9 @@ class KelolaKegiatanController extends Controller
         return back()->with('success', "Kegiatan {$ekskul->nama_ekskul} berhasil diperbarui!");
     }
 
+    /**
+     * Menghapus data kegiatan ekstrakurikuler dari database.
+     */
     public function destroy($id)
     {
         $ekskul = Ekstrakurikuler::findOrFail($id);

@@ -5,39 +5,44 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Ekstrakurikuler;
 
+/**
+ * Controller untuk halaman eksplorasi dan detail ekstrakurikuler bagi siswa.
+ */
 class ExploreController extends Controller
 {
+    /**
+     * Menampilkan daftar ekstrakurikuler dengan filter kategori, pencarian nama, pengurutan, dan ringkasan jadwal.
+     */
     public function index(Request $request)
     {
         $query = Ekstrakurikuler::with('jadwals')
             ->withCount(['pendaftarans' => fn ($q) => $q->where('status', 'Diterima')]);
 
-        // Optional filtering by category
+        // Filter opsional berdasarkan kategori (Ekstrakurikuler / Seni & Budaya)
         if ($request->has('kategori') && in_array($request->kategori, ['Ekstrakurikuler', 'Seni & Budaya'])) {
             $query->where('kategori', $request->kategori);
         }
 
-        // Optional search
+        // Filter opsional berdasarkan kata kunci nama ekskul
         if ($request->has('search') && $request->search != '') {
             $query->where('nama_ekskul', 'like', '%' . $request->search . '%');
         }
 
-        // Sorting
+        // Pengurutan nama ekskul (default ascending A-Z)
         if ($request->has('sort') && in_array($request->sort, ['asc', 'desc'])) {
             $query->orderBy('nama_ekskul', $request->sort);
         } else {
-            // Default sort
             $query->orderBy('nama_ekskul', 'asc');
         }
 
         $ekstrakurikulers = $query->get();
 
-        // Calculate a nice summary for schedule string (e.g., "Senin & Kamis, 16.00")
+        // Format ringkasan jadwal untuk tampilan kartu (contoh: "Senin & Kamis, 16.00")
         foreach ($ekstrakurikulers as $ekskul) {
             if ($ekskul->jadwals->count() > 0) {
                 $days = $ekskul->jadwals->pluck('hari')->unique()->toArray();
                 $dayStr = implode(' & ', $days);
-                // get the earliest start time
+                // Ambil jam mulai jadwal pertama sebagai representasi waktu
                 $time = \Carbon\Carbon::parse($ekskul->jadwals->first()->jam_mulai)->format('H.i');
                 $ekskul->jadwal_summary = $dayStr . ', ' . $time;
             } else {
@@ -48,6 +53,9 @@ class ExploreController extends Controller
         return view('siswa.explore', compact('ekstrakurikulers'));
     }
 
+    /**
+     * Menampilkan detail ekstrakurikuler, daftar anggota, status pendaftaran siswa, serta deteksi bentrok kategori/hari.
+     */
     public function show($id)
     {
         $ekskul = Ekstrakurikuler::with([
@@ -69,6 +77,7 @@ class ExploreController extends Controller
             $jadwalText = 'Jadwal belum ditentukan';
         }
 
+        // Tentukan nama ruangan atau lokasi default jika ruangan belum di-assign
         $lokasiText = $ekskul->ruangan?->nama_ruangan ?? match (true) {
             in_array($ekskul->nama_ekskul, ['Futsal', 'Basket', 'Bola Voli', 'Sepak Bola', 'Paskibra']) => 'Lapangan Olahraga Sekolah',
             in_array($ekskul->nama_ekskul, ['Bulu Tangkis', 'Tenis Meja', 'Karate', 'Taekwondo', 'Pencak Silat']) => 'GOR / Aula Sekolah',
@@ -76,6 +85,7 @@ class ExploreController extends Controller
             default => 'Ruang Kegiatan Sekolah',
         };
 
+        // Cek apakah siswa yang login sudah pernah mendaftar di ekskul ini
         $myRegStatus = null;
         if (auth()->check() && auth()->user()->role === 'Siswa') {
             $myReg = \App\Models\Pendaftaran::where('siswa_id', auth()->id())
@@ -84,6 +94,7 @@ class ExploreController extends Controller
             $myRegStatus = $myReg?->status;
         }
 
+        // Jika belum mendaftar di ekskul ini, cek potensi bentrok kategori atau bentrok hari dengan ekskul lain
         $existingCategoryReg = null;
         $dayConflictInfo = null;
         if (auth()->check() && auth()->user()->role === 'Siswa' && !$myRegStatus) {

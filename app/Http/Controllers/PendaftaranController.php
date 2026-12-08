@@ -3,11 +3,18 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\Ekstrakurikuler;
 use App\Models\Pendaftaran;
 
+/**
+ * Controller untuk menangani alur pendaftaran ekstrakurikuler oleh siswa.
+ */
 class PendaftaranController extends Controller
 {
+    /**
+     * Menampilkan form pendaftaran beserta peta kategori, hari terdaftar, dan ekskul yang pernah ditolak.
+     */
     public function create()
     {
         $user = auth()->user();
@@ -42,6 +49,10 @@ class PendaftaranController extends Controller
         return view('siswa.pendaftaran', compact('user', 'ekskuls', 'registeredCategories', 'registeredDays', 'rejectedEkskulIds'));
     }
 
+    /**
+     * Memvalidasi dan menyimpan pengajuan pendaftaran ekstrakurikuler siswa.
+     * Menerapkan aturan: tidak boleh daftar ganda, maksimal 1 per kategori, dan tidak boleh bentrok hari.
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -58,13 +69,6 @@ class PendaftaranController extends Controller
         $ekskul = Ekstrakurikuler::with('jadwals')->findOrFail($request->ekskul_id);
 
         $rombel = "{$request->jurusan} {$request->kelas}-{$request->nomor_rombel}";
-
-        $user->update([
-            'name' => $request->name,
-            'nip_nis' => $request->nip_nis,
-            'kelas' => $request->kelas,
-            'rombel' => $rombel,
-        ]);
 
         // Cek jika sudah daftar (Menunggu/Diterima) atau pernah ditolak di ekskul yang sama
         $existingSame = Pendaftaran::where('siswa_id', $user->id)
@@ -117,12 +121,22 @@ class PendaftaranController extends Controller
             }
         }
 
-        Pendaftaran::create([
-            'siswa_id' => $user->id,
-            'ekskul_id' => $ekskul->id,
-            'tanggal_daftar' => now()->toDateString(),
-            'status' => 'Menunggu'
-        ]);
+        // Simpan pembaruan biodata siswa dan buat pengajuan pendaftaran secara atomik dalam transaksi DB
+        DB::transaction(function () use ($user, $request, $rombel, $ekskul) {
+            $user->update([
+                'name' => $request->name,
+                'nip_nis' => $request->nip_nis,
+                'kelas' => $request->kelas,
+                'rombel' => $rombel,
+            ]);
+
+            Pendaftaran::create([
+                'siswa_id' => $user->id,
+                'ekskul_id' => $ekskul->id,
+                'tanggal_daftar' => now()->toDateString(),
+                'status' => 'Menunggu',
+            ]);
+        });
 
         return redirect()->route('siswa.dashboard')->with('success', 'Pendaftaran berhasil diajukan, menunggu persetujuan pembina.');
     }

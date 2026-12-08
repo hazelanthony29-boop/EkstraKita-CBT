@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
+// Halaman utama & dashboard default (pengguna terverifikasi)
 Route::get('/', function () {
     return view('welcome');
 });
@@ -11,6 +12,7 @@ Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+// Grup route khusus Admin: dashboard, action center, analitik, monitoring, dan ekspor laporan
 Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::get('/admin/dashboard', [\App\Http\Controllers\AdminDashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/admin/action-center', [\App\Http\Controllers\AdminDashboardController::class, 'actionCenter'])->name('admin.action-center');
@@ -20,6 +22,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::get('/admin/dashboard/export', [\App\Http\Controllers\AdminDashboardController::class, 'export'])->name('admin.export');
 });
 
+// Grup route bersama Admin & Pembina: pengajuan anggota, absensi, kelola kegiatan, ruangan, dan pengumuman
 Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
     Route::get('/pengajuan-anggota', [\App\Http\Controllers\PembinaDashboardController::class, 'index'])->name('pengajuan.index');
     Route::post('/pengajuan-anggota/{id}/approve', [\App\Http\Controllers\PembinaDashboardController::class, 'approve'])->name('pengajuan.approve');
@@ -45,21 +48,25 @@ Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
     Route::delete('/pengumuman/{id}', [\App\Http\Controllers\PengumumanController::class, 'destroy'])->name('pengumuman.destroy');
 });
 
+// Grup route khusus Pembina: dashboard pembina & persetujuan pendaftaran anggota
 Route::middleware(['auth', 'role:Pembina'])->group(function () {
     Route::get('/pembina/dashboard', [\App\Http\Controllers\PembinaDashboardController::class, 'index'])->name('pembina.dashboard');
     Route::post('/pembina/pendaftaran/{id}/approve', [\App\Http\Controllers\PembinaDashboardController::class, 'approve'])->name('pembina.pendaftaran.approve');
     Route::post('/pembina/pendaftaran/{id}/reject', [\App\Http\Controllers\PembinaDashboardController::class, 'reject'])->name('pembina.pendaftaran.reject');
 });
 
+// Grup route khusus Siswa: dashboard siswa, eksplorasi ekskul, pendaftaran, absensi, dan jadwal
 Route::middleware(['auth', 'role:Siswa'])->group(function () {
     Route::get('/siswa/dashboard', function () {
         $user = auth()->user();
+        // Ambil seluruh pendaftaran siswa beserta relasi ekskul, jadwal, pembina, dan ruangan
         $pendaftarans = \App\Models\Pendaftaran::with([
             'ekstrakurikuler.jadwals.ruangan',
             'ekstrakurikuler.pembina',
             'ekstrakurikuler.ruangan',
         ])->where('siswa_id', $user->id)->get()->filter(fn ($p) => $p->ekstrakurikuler !== null);
 
+        // Urutan dan pemetaan nama hari Inggris -> Indonesia (zona waktu WIB)
         $dayOrder = ['Senin' => 1, 'Selasa' => 2, 'Rabu' => 3, 'Kamis' => 4, 'Jumat' => 5, 'Sabtu' => 6, 'Minggu' => 7];
         $dayMap = [
             'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu',
@@ -68,10 +75,12 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
         $hariIni = $dayMap[now('Asia/Jakarta')->format('l')] ?? 'Senin';
         $todayIdx = $dayOrder[$hariIni] ?? 1;
 
+        // Kumpulkan semua jadwal dari ekskul yang statusnya sudah Diterima dan tentukan lokasi tampilnya
         $allJadwals = $pendaftarans->where('status', 'Diterima')->flatMap(function ($p) {
             $ekskul = $p->ekstrakurikuler;
             return $ekskul->jadwals->map(function ($j) use ($ekskul) {
                 $j->setRelation('ekstrakurikuler', $ekskul);
+                // Prioritas lokasi: ruangan jadwal -> ruangan default ekskul -> fallback berdasarkan kategori ekskul
                 $j->lokasi_display = $j->ruangan?->nama_ruangan
                     ?? $ekskul->ruangan?->nama_ruangan
                     ?? match (true) {
@@ -86,6 +95,7 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
 
         $jadwalHariIni = $allJadwals->where('hari', $hariIni)->sortBy('jam_mulai')->values();
 
+        // Cari kegiatan terdekat: utamakan jadwal hari ini, jika kosong cari jadwal hari berikutnya yang paling dekat
         $kegiatanBerikutnya = $jadwalHariIni->first() ?? $allJadwals->sortBy(function ($j) use ($dayOrder, $todayIdx) {
             $idx = $dayOrder[$j->hari] ?? 7;
             $diff = ($idx - $todayIdx + 7) % 7;
@@ -119,6 +129,7 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
     Route::get('/schedule', [\App\Http\Controllers\ScheduleController::class, 'index'])->name('schedule.index');
 });
 
+// Grup route profil & verifikasi data akun untuk semua pengguna yang sudah login
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -128,4 +139,5 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// Route autentikasi bawaan Laravel Breeze
 require __DIR__.'/auth.php';

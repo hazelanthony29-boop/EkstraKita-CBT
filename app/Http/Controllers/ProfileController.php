@@ -9,10 +9,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
+/**
+ * Controller untuk mengelola profil pengguna, verifikasi ulang data siswa, dan penghapusan akun.
+ */
 class ProfileController extends Controller
 {
     /**
-     * Display the user's profile dashboard.
+     * Menampilkan halaman profil pengguna beserta ringkasan ekskul dan kehadiran (khusus Siswa).
      */
     public function index(Request $request): View
     {
@@ -32,7 +35,7 @@ class ProfileController extends Controller
                 ->where('status', 'Hadir')
                 ->count();
 
-            $totalPrestasi = \App\Models\Penilaian::where('siswa_id', $user->id)->count();
+            $totalPrestasi = 0;
         }
 
         return view('profile.index', [
@@ -44,7 +47,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Display the user's profile form.
+     * Menampilkan formulir edit profil dasar (nama dan email).
      */
     public function edit(Request $request): View
     {
@@ -54,7 +57,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Display the user re-verification form.
+     * Menampilkan formulir verifikasi ulang data identitas pengguna.
      */
     public function verify(Request $request): View
     {
@@ -64,7 +67,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Save re-verified user data (name, NIS, rombel, kelas).
+     * Menyimpan hasil verifikasi ulang data akun (nama, NIP/NIS, rombel, kelas).
      */
     public function storeVerify(Request $request): RedirectResponse
     {
@@ -87,7 +90,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information.
+     * Memperbarui informasi profil akun; reset verifikasi email jika alamat email berubah.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
@@ -103,7 +106,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Delete the user's account.
+     * Menghapus akun pengguna secara permanen setelah validasi password saat ini.
      */
     public function destroy(Request $request): RedirectResponse
     {
