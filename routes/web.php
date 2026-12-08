@@ -12,9 +12,12 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'role:Admin'])->group(function () {
-    Route::get('/admin/dashboard', function () {
-        return view('dashboard', ['title' => 'Admin Dashboard']);
-    })->name('admin.dashboard');
+    Route::get('/admin/dashboard', [\App\Http\Controllers\AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/admin/action-center', [\App\Http\Controllers\AdminDashboardController::class, 'actionCenter'])->name('admin.action-center');
+    Route::get('/admin/analitik', [\App\Http\Controllers\AdminDashboardController::class, 'analitik'])->name('admin.analitik');
+    Route::get('/admin/kegiatan', [\App\Http\Controllers\AdminDashboardController::class, 'kegiatan'])->name('admin.kegiatan');
+    Route::get('/admin/pengumuman', [\App\Http\Controllers\AdminDashboardController::class, 'pengumuman'])->name('admin.pengumuman');
+    Route::get('/admin/dashboard/export', [\App\Http\Controllers\AdminDashboardController::class, 'export'])->name('admin.export');
 });
 
 Route::middleware(['auth', 'role:Admin,Pembina'])->group(function () {
