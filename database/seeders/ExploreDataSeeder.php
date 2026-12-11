@@ -3,16 +3,22 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Ekstrakurikuler;
 use App\Models\Jadwal;
-use App\Models\User;
+use App\Models\Pembina;
+use App\Models\SeniBudaya;
 
 class ExploreDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $pembina = User::where('role', 'Pembina')->first();
-        $pembinaId = $pembina ? $pembina->id : null;
+        // Hapus akun pembina lama (generik, Ibu Elvia, Pak Ferry) jika masih ada
+        Pembina::whereIn('email', [
+            'pembina@ekstrakita.com',
+            'elvia@ekstrakita.com',
+            'ferry@ekstrakita.com',
+        ])->delete();
 
         $ekskuls = [
             'Band' => 'Pengembangan bakat bermain musik dalam format grup band, melatih kekompakan, aransemen lagu, dan performa panggung.',
@@ -44,10 +50,9 @@ class ExploreDataSeeder extends Seeder
             'Perkusi' => 'Seni memainkan ritme dan ketukan dinamis menggunakan berbagai instrumen alat musik pukul tradisional maupun modern.',
         ];
 
-        $allNames = array_merge(array_keys($ekskuls), array_keys($seni));
-
         // Hapus data lama yang tidak ada di daftar terbaru agar daftar Explore bersih & sesuai
-        Ekstrakurikuler::whereNotIn('nama_ekskul', $allNames)->delete();
+        Ekstrakurikuler::whereNotIn('nama_ekskul', array_keys($ekskuls))->delete();
+        SeniBudaya::whereNotIn('nama_senibudaya', array_keys($seni))->delete();
 
         $imageMap = [
             'Band' => '/images/kegiatan/band.jpg',
@@ -79,13 +84,15 @@ class ExploreDataSeeder extends Seeder
         $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
         $index = 0;
+        $pembinaCounter = 1;
         foreach ($ekskuls as $nama => $deskripsi) {
+            $pembinaKegiatan = $this->resolvePembinaForKegiatan($nama, $pembinaCounter++);
+
             $e = Ekstrakurikuler::updateOrCreate(
                 ['nama_ekskul' => $nama],
                 [
-                    'kategori' => 'Ekstrakurikuler',
                     'deskripsi' => $deskripsi,
-                    'pembina_id' => $pembinaId,
+                    'pembina_id' => $pembinaKegiatan->id,
                     'logo' => $imageMap[$nama] ?? '/images/kegiatan/band.jpg',
                 ]
             );
@@ -115,21 +122,22 @@ class ExploreDataSeeder extends Seeder
 
         $seniIndex = 0;
         foreach ($seni as $nama => $deskripsi) {
-            $e = Ekstrakurikuler::updateOrCreate(
-                ['nama_ekskul' => $nama],
+            $pembinaKegiatan = $this->resolvePembinaForKegiatan($nama, $pembinaCounter++);
+
+            $s = SeniBudaya::updateOrCreate(
+                ['nama_senibudaya' => $nama],
                 [
-                    'kategori' => 'Seni & Budaya',
                     'deskripsi' => $deskripsi,
-                    'pembina_id' => $pembinaId,
+                    'pembina_id' => $pembinaKegiatan->id,
                     'logo' => $imageMap[$nama] ?? '/images/kegiatan/seni-teater.jpg',
                 ]
             );
 
-            if ($e->jadwals()->count() == 0) {
+            if ($s->jadwals()->count() == 0) {
                 $hari1 = $days[($seniIndex + 1) % 6];
 
                 Jadwal::create([
-                    'ekskul_id' => $e->id,
+                    'senibudaya_id' => $s->id,
                     'nama_kegiatan' => 'Latihan ' . $nama,
                     'hari' => $hari1,
                     'jam_mulai' => '16:15:00',
@@ -138,5 +146,23 @@ class ExploreDataSeeder extends Seeder
             }
             $seniIndex++;
         }
+    }
+
+    /**
+     * Membuat atau mengambil akun Pembina khusus untuk suatu kegiatan dengan format pembina<kegiatan>@ekstrakita.com.
+     */
+    private function resolvePembinaForKegiatan(string $namaKegiatan, int $sequence): Pembina
+    {
+        $slug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $namaKegiatan));
+        $email = "pembina{$slug}@ekstrakita.com";
+
+        return Pembina::updateOrCreate(
+            ['email' => $email],
+            [
+                'name' => 'Pembina ' . $namaKegiatan,
+                'password' => Hash::make('password'),
+                'nip' => sprintf('19800101%03d', $sequence),
+            ]
+        );
     }
 }

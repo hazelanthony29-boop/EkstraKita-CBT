@@ -2,36 +2,33 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use App\Models\Ekstrakurikuler;
 use App\Models\Jadwal;
+use App\Models\Pembina;
 use App\Models\Ruangan;
-use App\Models\User;
+use App\Models\SeniBudaya;
+use App\Support\KegiatanSupport;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * Controller untuk mengelola data kegiatan ekstrakurikuler, jadwal utama, ruangan, dan pembina.
+ * Controller untuk mengelola data kegiatan ekstrakurikuler dan seni budaya, jadwal utama, ruangan, dan pembina.
  */
 class KelolaKegiatanController extends Controller
 {
     /**
-     * Menampilkan daftar kegiatan ekstrakurikuler beserta ringkasan jadwal, lokasi, jumlah anggota, dan daftar pembina.
+     * Menampilkan daftar kegiatan ekstrakurikuler & seni budaya beserta ringkasan jadwal, lokasi, jumlah anggota, dan daftar pembina.
      */
     public function index(Request $request)
     {
         $kategori = $request->query('kategori');
+        $kategoriFilter = in_array($kategori, ['Ekstrakurikuler', 'Seni & Budaya'], true) ? $kategori : null;
 
-        $query = Ekstrakurikuler::with(['jadwals.ruangan', 'pembina', 'ruangan'])
-            ->withCount(['pendaftarans' => fn ($q) => $q->where('status', 'Diterima')])
-            ->orderBy('id');
+        $kegiatans = KegiatanSupport::combined(['jadwals.ruangan', 'pembina', 'ruangan'], true, $kategoriFilter)
+            ->sortBy('nama_ekskul', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
-        if ($kategori && in_array($kategori, ['Ekstrakurikuler', 'Seni & Budaya'])) {
-            $query->where('kategori', $kategori);
-        }
-
-        $kegiatans = $query->get();
-
-        // Susun ringkasan jadwal utama dan lokasi tampil untuk setiap kegiatan
         foreach ($kegiatans as $ekskul) {
             if ($ekskul->jadwals->count() > 0) {
                 $days = $ekskul->jadwals->pluck('hari')->unique()->toArray();
@@ -48,23 +45,16 @@ class KelolaKegiatanController extends Controller
                 $ekskul->primary_jam_selesai = '17:30';
             }
 
-            $ekskul->lokasi_display = $ekskul->ruangan?->nama_ruangan
-                ?? $ekskul->jadwals->first()?->ruangan?->nama_ruangan
-                ?? match (true) {
-                    in_array($ekskul->nama_ekskul, ['Futsal', 'Basket', 'Bola Voli', 'Sepak Bola', 'Paskibra']) => 'Lapangan Olahraga Sekolah',
-                    in_array($ekskul->nama_ekskul, ['Bulu Tangkis', 'Tenis Meja', 'Karate', 'Taekwondo', 'Pencak Silat']) => 'GOR / Aula Sekolah',
-                    in_array($ekskul->nama_ekskul, ['Seni Tari', 'Seni Teater', 'Seni Suara', 'Angklung', 'Gamelan', 'Perkusi', 'Seni Musik Modern', 'Band']) => 'Ruang Seni & Budaya',
-                    default => 'Ruang Kegiatan Sekolah',
-                };
+            $ekskul->lokasi_display = KegiatanSupport::resolveLokasi($ekskul, $ekskul->jadwals->first());
         }
 
-        $pembinas = User::whereIn('role', ['Pembina', 'Admin'])->orderBy('name')->get();
+        $pembinas = Pembina::orderBy('name')->get();
 
         return view('kelola-kegiatan.index', compact('kegiatans', 'kategori', 'pembinas'));
     }
 
     /**
-     * Menyimpan kegiatan ekstrakurikuler baru beserta master ruangan (jika belum ada) dan jadwal latihan awalnya.
+     * Menyimpan kegiatan baru (ke tabel ekstrakurikuler atau senibudaya) beserta ruangan dan jadwal latihan awalnya.
      */
     public function store(Request $request)
     {
@@ -72,7 +62,7 @@ class KelolaKegiatanController extends Controller
             'nama_ekskul' => 'required|string|max:100',
             'kategori' => 'required|in:Ekstrakurikuler,Seni & Budaya',
             'deskripsi' => 'nullable|string',
-            'pembina_id' => 'nullable|exists:users,id',
+            'pembina_id' => 'nullable|exists:pembina,id',
             'lokasi' => 'required|string|max:100',
             'hari' => 'required|in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
             'jam_mulai' => 'required|date_format:H:i',
@@ -80,16 +70,13 @@ class KelolaKegiatanController extends Controller
             'foto' => 'nullable|image|max:2048',
         ]);
 
-        // Buat atau gunakan kembali data ruangan berdasarkan nama lokasi yang diinput
         $ruangan = Ruangan::firstOrCreate(
             ['nama_ruangan' => $validated['lokasi']],
             ['kode_ruangan' => strtoupper(Str::slug($validated['lokasi'], '_')), 'lokasi' => $validated['lokasi']]
         );
 
-        // Gunakan gambar default sesuai kategori jika admin/pembina tidak mengunggah foto
-        $logoPath = $validated['kategori'] === 'Ekstrakurikuler'
-            ? '/images/kegiatan/band.jpg'
-            : '/images/kegiatan/seni-teater.jpg';
+        $isSeni = $validated['kategori'] === 'Seni & Budaya';
+        $logoPath = $isSeni ? '/images/kegiatan/seni-teater.jpg' : '/images/kegiatan/band.jpg';
 
         if ($request->hasFile('foto')) {
             $file = $request->file('foto');
@@ -98,17 +85,30 @@ class KelolaKegiatanController extends Controller
             $logoPath = '/images/kegiatan/' . $filename;
         }
 
-        $ekskul = Ekstrakurikuler::create([
-            'nama_ekskul' => $validated['nama_ekskul'],
-            'kategori' => $validated['kategori'],
-            'deskripsi' => $validated['deskripsi'] ?? ('Kegiatan ' . $validated['nama_ekskul']),
-            'pembina_id' => $validated['pembina_id'] ?? auth()->id(),
-            'ruangan_id' => $ruangan->id,
-            'logo' => $logoPath,
-        ]);
+        $defaultPembinaId = auth()->user()?->role === 'Pembina' ? auth()->id() : null;
+
+        if ($isSeni) {
+            $kegiatan = SeniBudaya::create([
+                'nama_senibudaya' => $validated['nama_ekskul'],
+                'deskripsi' => $validated['deskripsi'] ?? ('Kegiatan ' . $validated['nama_ekskul']),
+                'pembina_id' => $validated['pembina_id'] ?? $defaultPembinaId,
+                'ruangan_id' => $ruangan->id,
+                'logo' => $logoPath,
+            ]);
+            $fkColumn = 'senibudaya_id';
+        } else {
+            $kegiatan = Ekstrakurikuler::create([
+                'nama_ekskul' => $validated['nama_ekskul'],
+                'deskripsi' => $validated['deskripsi'] ?? ('Kegiatan ' . $validated['nama_ekskul']),
+                'pembina_id' => $validated['pembina_id'] ?? $defaultPembinaId,
+                'ruangan_id' => $ruangan->id,
+                'logo' => $logoPath,
+            ]);
+            $fkColumn = 'ekskul_id';
+        }
 
         Jadwal::create([
-            'ekskul_id' => $ekskul->id,
+            $fkColumn => $kegiatan->id,
             'nama_kegiatan' => 'Latihan ' . $validated['nama_ekskul'],
             'hari' => $validated['hari'],
             'jam_mulai' => $validated['jam_mulai'] . ':00',
@@ -116,21 +116,27 @@ class KelolaKegiatanController extends Controller
             'ruangan_id' => $ruangan->id,
         ]);
 
-        return back()->with('success', "Kegiatan {$ekskul->nama_ekskul} berhasil ditambahkan!");
+        return back()->with('success', "Kegiatan {$validated['nama_ekskul']} berhasil ditambahkan!");
     }
 
     /**
-     * Memperbarui data kegiatan ekstrakurikuler, foto, ruangan, serta jadwal latihan pertamanya.
+     * Memperbarui data kegiatan, foto, ruangan, serta jadwal latihan pertamanya (mendukung perpindahan antar tabel jika kategori diubah).
      */
     public function update(Request $request, $id)
     {
-        $ekskul = Ekstrakurikuler::findOrFail($id);
+        $sourceType = $request->input('kegiatan_type', $request->query('type', 'ekstrakurikuler')) === 'senibudaya'
+            ? 'senibudaya'
+            : 'ekstrakurikuler';
+
+        $kegiatan = $sourceType === 'senibudaya'
+            ? SeniBudaya::findOrFail($id)
+            : Ekstrakurikuler::findOrFail($id);
 
         $validated = $request->validate([
             'nama_ekskul' => 'required|string|max:100',
             'kategori' => 'required|in:Ekstrakurikuler,Seni & Budaya',
             'deskripsi' => 'nullable|string',
-            'pembina_id' => 'nullable|exists:users,id',
+            'pembina_id' => 'nullable|exists:pembina,id',
             'lokasi' => 'required|string|max:100',
             'hari' => 'required|in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
             'jam_mulai' => 'required|date_format:H:i',
@@ -143,7 +149,7 @@ class KelolaKegiatanController extends Controller
             ['kode_ruangan' => strtoupper(Str::slug($validated['lokasi'], '_')), 'lokasi' => $validated['lokasi']]
         );
 
-        $logoPath = $ekskul->logo;
+        $logoPath = $kegiatan->logo;
         if ($request->hasFile('foto')) {
             $file = $request->file('foto');
             $filename = Str::slug($validated['nama_ekskul']) . '-' . time() . '.' . $file->getClientOriginalExtension();
@@ -151,46 +157,90 @@ class KelolaKegiatanController extends Controller
             $logoPath = '/images/kegiatan/' . $filename;
         }
 
-        $ekskul->update([
-            'nama_ekskul' => $validated['nama_ekskul'],
-            'kategori' => $validated['kategori'],
-            'deskripsi' => $validated['deskripsi'],
-            'pembina_id' => $validated['pembina_id'],
-            'ruangan_id' => $ruangan->id,
-            'logo' => $logoPath,
-        ]);
+        $targetType = $validated['kategori'] === 'Seni & Budaya' ? 'senibudaya' : 'ekstrakurikuler';
 
-        // Perbarui jadwal pertama jika sudah ada, atau buat jadwal baru jika belum tersedia
-        $firstJadwal = $ekskul->jadwals()->first();
-        if ($firstJadwal) {
-            $firstJadwal->update([
-                'hari' => $validated['hari'],
-                'jam_mulai' => $validated['jam_mulai'] . ':00',
-                'jam_selesai' => $validated['jam_selesai'] . ':00',
+        if ($sourceType === $targetType) {
+            $nameCol = $targetType === 'senibudaya' ? 'nama_senibudaya' : 'nama_ekskul';
+            $kegiatan->update([
+                $nameCol => $validated['nama_ekskul'],
+                'deskripsi' => $validated['deskripsi'],
+                'pembina_id' => $validated['pembina_id'],
                 'ruangan_id' => $ruangan->id,
+                'logo' => $logoPath,
             ]);
+
+            $fkColumn = $targetType === 'senibudaya' ? 'senibudaya_id' : 'ekskul_id';
+            $firstJadwal = $kegiatan->jadwals()->first();
+            if ($firstJadwal) {
+                $firstJadwal->update([
+                    'hari' => $validated['hari'],
+                    'jam_mulai' => $validated['jam_mulai'] . ':00',
+                    'jam_selesai' => $validated['jam_selesai'] . ':00',
+                    'ruangan_id' => $ruangan->id,
+                ]);
+            } else {
+                Jadwal::create([
+                    $fkColumn => $kegiatan->id,
+                    'nama_kegiatan' => 'Latihan ' . $validated['nama_ekskul'],
+                    'hari' => $validated['hari'],
+                    'jam_mulai' => $validated['jam_mulai'] . ':00',
+                    'jam_selesai' => $validated['jam_selesai'] . ':00',
+                    'ruangan_id' => $ruangan->id,
+                ]);
+            }
         } else {
-            Jadwal::create([
-                'ekskul_id' => $ekskul->id,
-                'nama_kegiatan' => 'Latihan ' . $validated['nama_ekskul'],
-                'hari' => $validated['hari'],
-                'jam_mulai' => $validated['jam_mulai'] . ':00',
-                'jam_selesai' => $validated['jam_selesai'] . ':00',
-                'ruangan_id' => $ruangan->id,
-            ]);
+            // Pindahkan record beserta relasinya saat tipe berubah antara Ekstrakurikuler dan Seni & Budaya
+            DB::transaction(function () use ($kegiatan, $sourceType, $targetType, $validated, $ruangan, $logoPath) {
+                $targetModel = $targetType === 'senibudaya' ? SeniBudaya::class : Ekstrakurikuler::class;
+                $targetNameCol = $targetType === 'senibudaya' ? 'nama_senibudaya' : 'nama_ekskul';
+                $oldFk = $sourceType === 'senibudaya' ? 'senibudaya_id' : 'ekskul_id';
+                $newFk = $targetType === 'senibudaya' ? 'senibudaya_id' : 'ekskul_id';
+
+                $newRecord = $targetModel::create([
+                    $targetNameCol => $validated['nama_ekskul'],
+                    'deskripsi' => $validated['deskripsi'],
+                    'pembina_id' => $validated['pembina_id'],
+                    'ruangan_id' => $ruangan->id,
+                    'logo' => $logoPath,
+                ]);
+
+                DB::table('pendaftaran')->where($oldFk, $kegiatan->id)->update([$newFk => $newRecord->id, $oldFk => null]);
+                DB::table('jadwal')->where($oldFk, $kegiatan->id)->update([$newFk => $newRecord->id, $oldFk => null]);
+                DB::table('pengumuman')->where($oldFk, $kegiatan->id)->update([$newFk => $newRecord->id, $oldFk => null]);
+                DB::table('log_pendaftaran')->where($oldFk, $kegiatan->id)->update([$newFk => $newRecord->id, $oldFk => null]);
+
+                $firstJadwal = $newRecord->jadwals()->first();
+                if ($firstJadwal) {
+                    $firstJadwal->update([
+                        'hari' => $validated['hari'],
+                        'jam_mulai' => $validated['jam_mulai'] . ':00',
+                        'jam_selesai' => $validated['jam_selesai'] . ':00',
+                        'ruangan_id' => $ruangan->id,
+                    ]);
+                }
+
+                $kegiatan->delete();
+            });
         }
 
-        return back()->with('success', "Kegiatan {$ekskul->nama_ekskul} berhasil diperbarui!");
+        return back()->with('success', "Kegiatan {$validated['nama_ekskul']} berhasil diperbarui!");
     }
 
     /**
-     * Menghapus data kegiatan ekstrakurikuler dari database.
+     * Menghapus data kegiatan ekstrakurikuler atau seni budaya dari database.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $ekskul = Ekstrakurikuler::findOrFail($id);
-        $nama = $ekskul->nama_ekskul;
-        $ekskul->delete();
+        $type = $request->input('kegiatan_type', $request->query('type', 'ekstrakurikuler')) === 'senibudaya'
+            ? 'senibudaya'
+            : 'ekstrakurikuler';
+
+        $kegiatan = $type === 'senibudaya'
+            ? SeniBudaya::findOrFail($id)
+            : Ekstrakurikuler::findOrFail($id);
+
+        $nama = KegiatanSupport::nama($kegiatan);
+        $kegiatan->delete();
 
         return back()->with('success', "Kegiatan {$nama} berhasil dihapus.");
     }

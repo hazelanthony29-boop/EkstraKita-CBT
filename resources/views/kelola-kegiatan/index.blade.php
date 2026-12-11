@@ -5,6 +5,7 @@
         formAction: '{{ route('kelola-kegiatan.store') }}',
         formData: {
             id: '',
+            kegiatan_type: 'ekstrakurikuler',
             nama_ekskul: '',
             kategori: 'Ekstrakurikuler',
             pembina_id: '{{ $pembinas->first()->id ?? '' }}',
@@ -20,6 +21,7 @@
             this.formAction = '{{ route('kelola-kegiatan.store') }}';
             this.formData = {
                 id: '',
+                kegiatan_type: 'ekstrakurikuler',
                 nama_ekskul: '',
                 kategori: 'Ekstrakurikuler',
                 pembina_id: '{{ $pembinas->first()->id ?? '' }}',
@@ -110,6 +112,7 @@
                                 @php
                                     $itemPayload = [
                                         'id' => $ekskul->id,
+                                        'kegiatan_type' => $ekskul->kegiatan_type,
                                         'nama_ekskul' => $ekskul->nama_ekskul,
                                         'kategori' => $ekskul->kategori,
                                         'pembina_id' => (string) ($ekskul->pembina_id ?? ''),
@@ -155,6 +158,7 @@
                                             <form action="{{ route('kelola-kegiatan.destroy', $ekskul->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus kegiatan {{ $ekskul->nama_ekskul }}?');">
                                                 @csrf
                                                 @method('DELETE')
+                                                <input type="hidden" name="kegiatan_type" value="{{ $ekskul->kegiatan_type }}">
                                                 <button type="submit" class="inline-flex items-center text-xs font-bold text-red-500 hover:text-red-700 transition">
                                                     <svg class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -176,6 +180,7 @@
                         @php
                             $itemPayload = [
                                 'id' => $ekskul->id,
+                                'kegiatan_type' => $ekskul->kegiatan_type,
                                 'nama_ekskul' => $ekskul->nama_ekskul,
                                 'kategori' => $ekskul->kategori,
                                 'pembina_id' => (string) ($ekskul->pembina_id ?? ''),
@@ -212,6 +217,7 @@
                                     <form action="{{ route('kelola-kegiatan.destroy', $ekskul->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus kegiatan {{ $ekskul->nama_ekskul }}?');">
                                         @csrf
                                         @method('DELETE')
+                                        <input type="hidden" name="kegiatan_type" value="{{ $ekskul->kegiatan_type }}">
                                         <button type="submit" class="text-xs font-bold text-red-500 hover:underline">Hapus</button>
                                     </form>
                                 </div>
@@ -262,7 +268,10 @@
                 <form :action="formAction" method="POST" enctype="multipart/form-data" class="space-y-5">
                     @csrf
                     <template x-if="isEdit">
-                        <input type="hidden" name="_method" value="PUT">
+                        <div>
+                            <input type="hidden" name="_method" value="PUT">
+                            <input type="hidden" name="kegiatan_type" :value="formData.kegiatan_type">
+                        </div>
                     </template>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

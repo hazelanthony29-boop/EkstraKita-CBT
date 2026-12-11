@@ -27,10 +27,16 @@ class Ekstrakurikuler extends Model
         return $this->hasMany(Pendaftaran::class, 'ekskul_id');
     }
 
+    /** Relasi satu-ke-banyak ke pengumuman khusus ekstrakurikuler ini. */
+    public function pengumumans()
+    {
+        return $this->hasMany(Pengumuman::class, 'ekskul_id');
+    }
+
     /** Relasi ke pengguna yang bertindak sebagai pembina ekskul. */
     public function pembina()
     {
-        return $this->belongsTo(User::class, 'pembina_id');
+        return $this->belongsTo(Pembina::class, 'pembina_id');
     }
 
     /** Relasi ke ruangan default tempat pelaksanaan ekskul. */

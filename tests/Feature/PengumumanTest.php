@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Ekstrakurikuler;
+use App\Models\Pembina;
 use App\Models\Pendaftaran;
 use App\Models\Pengumuman;
-use App\Models\User;
+use App\Models\Siswa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,11 +17,10 @@ class PengumumanTest extends TestCase
 
     public function test_admin_and_pembina_can_manage_pengumuman(): void
     {
-        $admin = User::factory()->create(['role' => 'Admin']);
-        $pembina = User::factory()->create(['role' => 'Pembina']);
+        $admin = Admin::factory()->create();
+        $pembina = Pembina::factory()->create();
         $ekskul = Ekstrakurikuler::create([
             'nama_ekskul' => 'Futsal',
-            'kategori' => 'Ekstrakurikuler',
             'pembina_id' => $pembina->id,
         ]);
 
@@ -59,7 +60,7 @@ class PengumumanTest extends TestCase
 
     public function test_siswa_cannot_access_pengumuman_management(): void
     {
-        $siswa = User::factory()->create(['role' => 'Siswa']);
+        $siswa = Siswa::factory()->create();
 
         $this->actingAs($siswa)->get(route('pengumuman.index'))->assertForbidden();
         $this->actingAs($siswa)->post(route('pengumuman.store'), [
@@ -71,18 +72,16 @@ class PengumumanTest extends TestCase
 
     public function test_siswa_dashboard_shows_relevant_pengumuman_and_profile_works(): void
     {
-        $pembina = User::factory()->create(['role' => 'Pembina']);
-        $siswa = User::factory()->create(['role' => 'Siswa']);
+        $pembina = Pembina::factory()->create();
+        $siswa = Siswa::factory()->create();
 
         $futsal = Ekstrakurikuler::create([
             'nama_ekskul' => 'Futsal',
-            'kategori' => 'Ekstrakurikuler',
             'pembina_id' => $pembina->id,
         ]);
 
         $basket = Ekstrakurikuler::create([
             'nama_ekskul' => 'Basket',
-            'kategori' => 'Ekstrakurikuler',
             'pembina_id' => $pembina->id,
         ]);
 
@@ -94,7 +93,7 @@ class PengumumanTest extends TestCase
 
         Pengumuman::create([
             'ekskul_id' => null,
-            'user_id' => $pembina->id,
+            'pembina_id' => $pembina->id,
             'judul' => 'Info Umum Sekolah',
             'isi' => 'Libur nasional minggu depan.',
             'level' => 'Biasa',
@@ -102,7 +101,7 @@ class PengumumanTest extends TestCase
 
         Pengumuman::create([
             'ekskul_id' => $futsal->id,
-            'user_id' => $pembina->id,
+            'pembina_id' => $pembina->id,
             'judul' => 'Info Khusus Futsal',
             'isi' => 'Latihan pindah ke lapangan utama.',
             'level' => 'Mendesak',
@@ -110,7 +109,7 @@ class PengumumanTest extends TestCase
 
         Pengumuman::create([
             'ekskul_id' => $basket->id,
-            'user_id' => $pembina->id,
+            'pembina_id' => $pembina->id,
             'judul' => 'Info Khusus Basket',
             'isi' => 'Tidak boleh muncul untuk siswa ini.',
             'level' => 'Penting',

@@ -146,7 +146,7 @@
 
         @php
             $pengumumanEkskuls = $ekstrakurikulers->map(fn ($e) => [
-                'id' => (string) $e->id,
+                'id' => (string) $e->kegiatan_key,
                 'nama' => $e->nama_ekskul,
                 'kategori' => $e->kategori,
             ])->values();
@@ -378,9 +378,9 @@
                                             {{ $item->level }}
                                         </span>
 
-                                        @if($item->ekstrakurikuler)
+                                        @if($item->kegiatan_nama)
                                             <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                                                {{ $item->ekstrakurikuler->nama_ekskul }}
+                                                {{ $item->kegiatan_nama }}
                                             </span>
                                         @else
                                             <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-200">
@@ -411,7 +411,7 @@
                                     @click="openEditModal({{ Js::from([
                                         'id' => $item->id,
                                         'judul' => $item->judul,
-                                        'ekskul_id' => $item->ekskul_id,
+                                        'ekskul_id' => $item->kegiatan_key ?? '',
                                         'level' => $item->level,
                                         'isi' => $item->isi,
                                     ]) }})"

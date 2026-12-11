@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasKegiatanRelation;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Model untuk merepresentasikan jadwal latihan mingguan ekstrakurikuler.
+ * Model untuk merepresentasikan jadwal latihan mingguan ekstrakurikuler atau seni budaya.
  */
 class Jadwal extends Model
 {
+    use HasKegiatanRelation;
     /** Nama tabel di database. */
     protected $table = 'jadwal';
 

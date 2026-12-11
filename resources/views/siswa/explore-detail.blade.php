@@ -145,14 +145,14 @@
                 </div>
             @elseif($existingCategoryReg)
                 <div class="w-full p-3.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 text-center leading-relaxed">
-                    Kamu sudah terdaftar di {{ $ekskul->kategori }} ({{ $existingCategoryReg->ekstrakurikuler->nama_ekskul }}). Maksimal 1 kegiatan per kategori.
+                    Kamu sudah terdaftar di {{ $ekskul->kategori }} ({{ $existingCategoryReg->kegiatan_nama }}). Maksimal 1 kegiatan per kategori.
                 </div>
             @elseif($dayConflictInfo)
                 <div class="w-full p-3.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 text-center leading-relaxed">
                     Jadwal bentrok pada hari {{ $dayConflictInfo['hari'] }} dengan kegiatanmu ({{ $dayConflictInfo['ekskul'] }}). Pilih kegiatan di hari yang berbeda.
                 </div>
             @else
-                <a href="{{ route('siswa.pendaftaran', ['ekskul_id' => $ekskul->id]) }}" class="w-full flex justify-center items-center py-3.5 px-4 rounded-xl shadow-sm text-sm font-bold text-white bg-[#111827] hover:bg-[#1F2937] transition">
+                <a href="{{ route('siswa.pendaftaran', ['kegiatan_key' => $ekskul->kegiatan_key]) }}" class="w-full flex justify-center items-center py-3.5 px-4 rounded-xl shadow-sm text-sm font-bold text-white bg-[#111827] hover:bg-[#1F2937] transition">
                     Daftar Sekarang
                 </a>
             @endif

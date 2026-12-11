@@ -77,9 +77,9 @@
                     'DKV' => 'Desain Komunikasi Visual',
                 ];
 
-                $ekskulOptions = $ekskuls->map(function ($ekskul) use ($registeredCategories, $rejectedEkskulIds, $registeredDays) {
+                $ekskulOptions = $ekskuls->map(function ($ekskul) use ($registeredCategories, $rejectedKegiatanKeys, $registeredDays) {
                     $categoryTaken = isset($registeredCategories[$ekskul->kategori]);
-                    $wasRejected = in_array($ekskul->id, $rejectedEkskulIds ?? []);
+                    $wasRejected = in_array($ekskul->kegiatan_key, $rejectedKegiatanKeys ?? [], true);
                     $ekskulDays = $ekskul->jadwals->pluck('hari')->unique()->values()->toArray();
                     $conflictDays = array_values(array_intersect($ekskulDays, array_keys($registeredDays)));
                     $hasDayConflict = !$categoryTaken && !$wasRejected && !empty($conflictDays);
@@ -95,7 +95,7 @@
                     }
 
                     return [
-                        'id' => (string) $ekskul->id,
+                        'id' => (string) $ekskul->kegiatan_key,
                         'nama' => $ekskul->nama_ekskul,
                         'kategori' => $ekskul->kategori,
                         'days' => !empty($ekskulDays) ? implode(' & ', $ekskulDays) : 'Jadwal belum diatur',
@@ -104,7 +104,10 @@
                     ];
                 })->values();
 
-                $requestedEkskulId = (string) old('ekskul_id', request('ekskul_id', ''));
+                $requestedEkskulId = (string) old('kegiatan_key', old('ekskul_id', request('kegiatan_key', request('ekskul_id', ''))));
+                if ($requestedEkskulId !== '' && ctype_digit($requestedEkskulId)) {
+                    $requestedEkskulId = 'ekskul:' . $requestedEkskulId;
+                }
                 $preselectedValid = $ekskulOptions->first(fn ($opt) => $opt['id'] === $requestedEkskulId && !$opt['disabled']);
                 $initialEkskulId = $preselectedValid ? $preselectedValid['id'] : '';
             @endphp
@@ -363,7 +366,7 @@
                 <!-- Kegiatan yang Dipilih (Searchable Custom Dropdown) -->
                 <div class="mb-8" @click.outside="openEkskul = false">
                     <label class="block text-sm font-bold text-gray-900 mb-2">Kegiatan yang Dipilih</label>
-                    <input type="hidden" name="ekskul_id" :value="ekskulId">
+                    <input type="hidden" name="kegiatan_key" :value="ekskulId">
 
                     <div class="relative">
                         <button

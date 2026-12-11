@@ -26,9 +26,9 @@ class Absensi extends Model
         return $this->belongsTo(Jadwal::class, 'jadwal_id');
     }
 
-    /** Relasi ke pengguna (siswa) pemilik catatan absensi. */
+    /** Relasi ke siswa pemilik catatan absensi. */
     public function siswa()
     {
-        return $this->belongsTo(User::class, 'siswa_id');
+        return $this->belongsTo(Siswa::class, 'siswa_id');
     }
 }

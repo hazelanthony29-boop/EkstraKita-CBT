@@ -91,8 +91,7 @@
                     @if($dayJadwals->count() > 0)
                         @foreach($dayJadwals as $jadwal)
                             @php
-                                $ekskul = $jadwal->ekstrakurikuler;
-                                $isSeni = $ekskul?->kategori === 'Seni & Budaya';
+                                $isSeni = $jadwal->senibudaya_id !== null;
                                 $jamMulai = \Carbon\Carbon::parse($jadwal->jam_mulai)->format('H:i');
                                 $jamSelesai = \Carbon\Carbon::parse($jadwal->jam_selesai)->format('H:i');
                             @endphp
@@ -121,7 +120,7 @@
                                         </span>
                                     </div>
 
-                                    <h3 class="text-base font-bold text-gray-900">{{ $ekskul?->nama_ekskul ?? $jadwal->nama_kegiatan }}</h3>
+                                    <h3 class="text-base font-bold text-gray-900">{{ $jadwal->kegiatan_nama ?? $jadwal->nama_kegiatan }}</h3>
                                     <p class="text-xs text-gray-500 mt-1.5">
                                         Pembimbing: {{ $ekskul?->pembina?->name ?? 'Pembina EkstraKita' }}
                                     </p>

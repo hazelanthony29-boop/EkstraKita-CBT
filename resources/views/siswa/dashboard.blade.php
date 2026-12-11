@@ -62,14 +62,14 @@
                             
                             <div class="relative z-10 flex justify-between items-start mb-6">
                                 <span class="bg-white/20 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm">
-                                    {{ $kegiatanBerikutnya->ekstrakurikuler->kategori }}
+                                    {{ $kegiatanBerikutnya->kegiatan_kategori }}
                                 </span>
                                 <span class="bg-white/10 px-3 py-1 rounded-full text-xs font-medium backdrop-blur-sm">
                                     {{ $kegiatanBerikutnya->hari === $hariIni ? 'Hari Ini' : 'Jadwal Terdekat' }}
                                 </span>
                             </div>
                             <div class="relative z-10">
-                                <h3 class="text-2xl font-bold mb-3">{{ $kegiatanBerikutnya->ekstrakurikuler->nama_ekskul }}</h3>
+                                <h3 class="text-2xl font-bold mb-3">{{ $kegiatanBerikutnya->kegiatan_nama }}</h3>
                                 <div class="flex flex-wrap items-center text-sm text-slate-200 gap-x-6 gap-y-2">
                                     <div class="flex items-center">
                                         <svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -99,14 +99,17 @@
                     <h2 class="text-lg font-bold text-gray-900 mb-4">Kegiatan yang Diikuti</h2>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         @foreach($pendaftarans as $pendaftaran)
-                        <a href="{{ route('siswa.explore.show', $pendaftaran->ekstrakurikuler->id) }}" class="surface-card rounded-2xl overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer block group">
+                        @php
+                            $kegiatan = $pendaftaran->kegiatan;
+                        @endphp
+                        <a href="{{ route('siswa.explore.show', ['id' => $kegiatan->id, 'type' => $pendaftaran->senibudaya_id ? 'senibudaya' : 'ekstrakurikuler']) }}" class="surface-card rounded-2xl overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer block group">
                             <div class="h-36 bg-gray-200 relative overflow-hidden">
-                                <img src="{{ $pendaftaran->ekstrakurikuler->logo ?: 'https://picsum.photos/seed/' . md5($pendaftaran->ekstrakurikuler->nama_ekskul) . '/600/400' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="{{ $pendaftaran->ekstrakurikuler->nama_ekskul }}">
+                                <img src="{{ $kegiatan->logo ?: 'https://picsum.photos/seed/' . md5($pendaftaran->kegiatan_nama) . '/600/400' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="{{ $pendaftaran->kegiatan_nama }}">
                             </div>
                             <div class="p-4">
                                 <div class="flex items-center justify-between gap-2 mb-1.5">
-                                    <span class="inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-md {{ $pendaftaran->ekstrakurikuler->kategori === 'Ekstrakurikuler' ? 'bg-sky-50 text-sky-700' : 'bg-purple-50 text-purple-700' }}">
-                                        {{ $pendaftaran->ekstrakurikuler->kategori }}
+                                    <span class="inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-md {{ $pendaftaran->kegiatan_kategori === 'Ekstrakurikuler' ? 'bg-sky-50 text-sky-700' : 'bg-purple-50 text-purple-700' }}">
+                                        {{ $pendaftaran->kegiatan_kategori }}
                                     </span>
                                     @if($pendaftaran->status === 'Menunggu')
                                         <span class="inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-50 text-amber-700">Menunggu Persetujuan</span>
@@ -116,7 +119,7 @@
                                         <span class="inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-50 text-rose-700">Ditolak</span>
                                     @endif
                                 </div>
-                                <h3 class="font-bold text-gray-900">{{ $pendaftaran->ekstrakurikuler->nama_ekskul }}</h3>
+                                <h3 class="font-bold text-gray-900">{{ $pendaftaran->kegiatan_nama }}</h3>
                             </div>
                         </a>
                         @endforeach
@@ -141,9 +144,9 @@
                                         {{ \Carbon\Carbon::parse($jadwal->jam_mulai)->format('H:i') }}
                                     </div>
                                     <div class="min-w-0">
-                                        <h4 class="font-bold text-gray-900 text-sm truncate">{{ $jadwal->ekstrakurikuler->nama_ekskul }}</h4>
+                                        <h4 class="font-bold text-gray-900 text-sm truncate">{{ $jadwal->kegiatan_nama }}</h4>
                                         <p class="text-xs text-gray-500 mt-1 truncate">
-                                            {{ $jadwal->lokasi_display }} • {{ $jadwal->ekstrakurikuler->pembina?->name ?? 'Pembina EkstraKita' }}
+                                            {{ $jadwal->lokasi_display }} • {{ $jadwal->kegiatan?->pembina?->name ?? 'Pembina EkstraKita' }}
                                         </p>
                                     </div>
                                 </div>
@@ -211,7 +214,7 @@
                                                     {{ $item->level }}
                                                 </span>
                                                 <span class="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
-                                                    {{ $item->ekstrakurikuler?->nama_ekskul ?? 'Umum' }}
+                                                    {{ $item->kegiatan_nama ?? 'Umum' }}
                                                 </span>
                                             </div>
                                             <span class="text-[10px] text-gray-400">
