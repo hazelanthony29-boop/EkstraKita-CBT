@@ -25,11 +25,11 @@ class ProfileController extends Controller
         $totalPrestasi = 0;
 
         if ($user->role === 'Siswa') {
-            $pendaftarans = \App\Models\Pendaftaran::with('ekstrakurikuler')
+            $pendaftarans = \App\Models\Pendaftaran::with(['ekstrakurikuler', 'senibudaya'])
                 ->where('siswa_id', $user->id)
                 ->where('status', 'Diterima')
                 ->get()
-                ->filter(fn ($p) => $p->ekstrakurikuler !== null);
+                ->filter(fn ($p) => $p->kegiatan !== null);
 
             $totalKehadiran = \App\Models\Absensi::where('siswa_id', $user->id)
                 ->where('status', 'Hadir')
@@ -79,12 +79,20 @@ class ProfileController extends Controller
             'persetujuan' => ['accepted'],
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $idColumn = $user instanceof \App\Models\Siswa ? 'nis' : 'nip';
+
+        $data = [
             'name' => $validated['name'],
-            'nip_nis' => $validated['nip_nis'],
-            'rombel' => $validated['rombel'],
-            'kelas' => $validated['kelas'],
-        ]);
+            $idColumn => $validated['nip_nis'],
+        ];
+
+        if ($user instanceof \App\Models\Siswa) {
+            $data['rombel'] = $validated['rombel'];
+            $data['kelas'] = $validated['kelas'];
+        }
+
+        $user->update($data);
 
         return Redirect::route('profile.index')->with('success', 'Data akun berhasil diverifikasi ulang!');
     }

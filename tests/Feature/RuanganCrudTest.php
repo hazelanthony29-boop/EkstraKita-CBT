@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
+use App\Models\Pembina;
 use App\Models\Ruangan;
-use App\Models\User;
+use App\Models\Siswa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,7 +15,7 @@ class RuanganCrudTest extends TestCase
 
     public function test_siswa_cannot_access_ruangan_page(): void
     {
-        $siswa = User::factory()->create(['role' => 'Siswa']);
+        $siswa = Siswa::factory()->create();
 
         $this->actingAs($siswa)
             ->get(route('ruangan.index'))
@@ -22,7 +24,7 @@ class RuanganCrudTest extends TestCase
 
     public function test_pembina_and_admin_can_view_search_and_sort_ruangan(): void
     {
-        $pembina = User::factory()->create(['role' => 'Pembina']);
+        $pembina = Pembina::factory()->create();
         Ruangan::create(['nama_ruangan' => 'Studio Musik', 'kode_ruangan' => 'MUS-01', 'lokasi' => 'Gedung Seni']);
         Ruangan::create(['nama_ruangan' => 'Aula Utama', 'kode_ruangan' => 'AUL-01', 'lokasi' => 'Lantai 1']);
 
@@ -45,7 +47,7 @@ class RuanganCrudTest extends TestCase
 
     public function test_pembina_can_create_update_and_delete_ruangan(): void
     {
-        $admin = User::factory()->create(['role' => 'Admin']);
+        $admin = Admin::factory()->create();
 
         $this->actingAs($admin)
             ->post(route('ruangan.store'), [
@@ -85,7 +87,7 @@ class RuanganCrudTest extends TestCase
 
     public function test_ruangan_requires_unique_nama_ruangan(): void
     {
-        $admin = User::factory()->create(['role' => 'Admin']);
+        $admin = Admin::factory()->create();
         Ruangan::create(['nama_ruangan' => 'GOR Sekolah', 'kode_ruangan' => 'GOR-01']);
 
         $this->actingAs($admin)

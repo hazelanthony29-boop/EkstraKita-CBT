@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Absensi;
 use App\Models\Ekstrakurikuler;
 use App\Models\Jadwal;
+use App\Models\Pembina;
 use App\Models\Pendaftaran;
 use App\Models\Pengumuman;
 use App\Models\Ruangan;
-use App\Models\User;
+use App\Models\SeniBudaya;
+use App\Models\Siswa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,8 +21,8 @@ class AdminDashboardTest extends TestCase
 
     public function test_non_admin_users_cannot_access_admin_pages_or_export(): void
     {
-        $pembina = User::factory()->create(['role' => 'Pembina']);
-        $siswa = User::factory()->create(['role' => 'Siswa']);
+        $pembina = Pembina::factory()->create();
+        $siswa = Siswa::factory()->create();
 
         $routes = [
             'admin.dashboard',
@@ -38,9 +41,9 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_can_view_all_split_monitoring_pages_and_custom_sidebar(): void
     {
-        $admin = User::factory()->create(['role' => 'Admin']);
-        $pembina = User::factory()->create(['role' => 'Pembina', 'name' => 'Pak Budi']);
-        $siswa = User::factory()->create(['role' => 'Siswa', 'name' => 'Andi']);
+        $admin = Admin::factory()->create();
+        $pembina = Pembina::factory()->create(['name' => 'Pak Budi']);
+        $siswa = Siswa::factory()->create(['name' => 'Andi']);
         $ruangan = Ruangan::create([
             'nama_ruangan' => 'Lapangan Basket',
             'kode_ruangan' => 'LAP-01',
@@ -49,14 +52,12 @@ class AdminDashboardTest extends TestCase
 
         $basket = Ekstrakurikuler::create([
             'nama_ekskul' => 'Basket',
-            'kategori' => 'Ekstrakurikuler',
             'pembina_id' => $pembina->id,
             'ruangan_id' => $ruangan->id,
         ]);
 
-        Ekstrakurikuler::create([
-            'nama_ekskul' => 'Teater',
-            'kategori' => 'Seni & Budaya',
+        SeniBudaya::create([
+            'nama_senibudaya' => 'Teater',
             'pembina_id' => null,
             'ruangan_id' => null,
         ]);
@@ -71,7 +72,6 @@ class AdminDashboardTest extends TestCase
 
         $futsal = Ekstrakurikuler::create([
             'nama_ekskul' => 'Futsal',
-            'kategori' => 'Ekstrakurikuler',
             'pembina_id' => $pembina->id,
             'ruangan_id' => $ruangan->id,
         ]);
@@ -105,7 +105,7 @@ class AdminDashboardTest extends TestCase
 
         Pengumuman::create([
             'ekskul_id' => null,
-            'user_id' => $admin->id,
+            'admin_id' => $admin->id,
             'judul' => 'Rapat Koordinasi Pembina',
             'isi' => 'Dilaksanakan hari Jumat.',
             'level' => 'Penting',
@@ -153,7 +153,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_pembina_sidebar_still_shows_operational_menus(): void
     {
-        $pembina = User::factory()->create(['role' => 'Pembina']);
+        $pembina = Pembina::factory()->create();
 
         $this->actingAs($pembina)->get(route('pembina.dashboard'))
             ->assertStatus(200)
@@ -165,11 +165,10 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_can_export_school_summary_csv(): void
     {
-        $admin = User::factory()->create(['role' => 'Admin']);
-        $pembina = User::factory()->create(['role' => 'Pembina', 'name' => 'Bu Sari']);
-        Ekstrakurikuler::create([
-            'nama_ekskul' => 'Paduan Suara',
-            'kategori' => 'Seni & Budaya',
+        $admin = Admin::factory()->create();
+        $pembina = Pembina::factory()->create(['name' => 'Bu Sari']);
+        SeniBudaya::create([
+            'nama_senibudaya' => 'Paduan Suara',
             'pembina_id' => $pembina->id,
         ]);
 

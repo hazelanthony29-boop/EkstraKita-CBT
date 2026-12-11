@@ -18,7 +18,7 @@
                             {{ $info->level ?? 'Info' }}
                         </span>
                         <span class="text-xs font-semibold text-gray-500">
-                            {{ $info->ekstrakurikuler?->nama_ekskul ?? 'Pengumuman Umum Sekolah' }}
+                            {{ $info->kegiatan_nama ?? 'Pengumuman Umum Sekolah' }}
                         </span>
                     </div>
                     <span class="text-xs text-gray-400">{{ $info->created_at?->format('d M Y H:i') }}</span>

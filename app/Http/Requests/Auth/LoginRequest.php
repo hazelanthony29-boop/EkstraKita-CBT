@@ -43,17 +43,34 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         $login = $this->input('login');
-        $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'nip_nis';
+        $password = $this->input('password');
+        $remember = $this->boolean('remember');
+        $isEmail = filter_var($login, FILTER_VALIDATE_EMAIL) !== false;
 
-        if (! Auth::attempt([$field => $login, 'password' => $this->input('password')], $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+        $attempts = [
+            'admin' => [$isEmail ? 'email' : 'nip' => $login, 'password' => $password],
+            'pembina' => [$isEmail ? 'email' : 'nip' => $login, 'password' => $password],
+            'siswa' => [$isEmail ? 'email' : 'nis' => $login, 'password' => $password],
+        ];
 
-            throw ValidationException::withMessages([
-                'login' => trans('auth.failed'),
-            ]);
+        foreach ($attempts as $guard => $credentials) {
+            if (Auth::guard($guard)->attempt($credentials, $remember)) {
+                foreach (['admin', 'pembina', 'siswa'] as $otherGuard) {
+                    if ($otherGuard !== $guard) {
+                        Auth::guard($otherGuard)->logout();
+                    }
+                }
+                Auth::shouldUse($guard);
+                RateLimiter::clear($this->throttleKey());
+                return;
+            }
         }
 
-        RateLimiter::clear($this->throttleKey());
+        RateLimiter::hit($this->throttleKey());
+
+        throw ValidationException::withMessages([
+            'login' => trans('auth.failed'),
+        ]);
     }
 
     /**

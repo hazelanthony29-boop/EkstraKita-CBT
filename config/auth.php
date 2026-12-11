@@ -1,6 +1,8 @@
 <?php
 
-use App\Models\User;
+use App\Models\Admin;
+use App\Models\Pembina;
+use App\Models\Siswa;
 
 return [
 
@@ -16,8 +18,8 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'web'),
-        'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
+        'guard' => env('AUTH_GUARD', 'siswa'),
+        'passwords' => env('AUTH_PASSWORD_BROKER', 'siswa'),
     ],
 
     /*
@@ -40,7 +42,19 @@ return [
     'guards' => [
         'web' => [
             'driver' => 'session',
-            'provider' => 'users',
+            'provider' => 'siswa',
+        ],
+        'siswa' => [
+            'driver' => 'session',
+            'provider' => 'siswa',
+        ],
+        'pembina' => [
+            'driver' => 'session',
+            'provider' => 'pembina',
+        ],
+        'admin' => [
+            'driver' => 'session',
+            'provider' => 'admin',
         ],
     ],
 
@@ -62,15 +76,18 @@ return [
     */
 
     'providers' => [
-        'users' => [
+        'siswa' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', User::class),
+            'model' => Siswa::class,
         ],
-
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
+        'pembina' => [
+            'driver' => 'eloquent',
+            'model' => Pembina::class,
+        ],
+        'admin' => [
+            'driver' => 'eloquent',
+            'model' => Admin::class,
+        ],
     ],
 
     /*
@@ -93,8 +110,20 @@ return [
     */
 
     'passwords' => [
-        'users' => [
-            'provider' => 'users',
+        'siswa' => [
+            'provider' => 'siswa',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+        'pembina' => [
+            'provider' => 'pembina',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+        'admin' => [
+            'provider' => 'admin',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,

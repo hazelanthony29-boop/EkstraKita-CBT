@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Ekstrakurikuler;
+use App\Models\Pembina;
 use App\Models\Pendaftaran;
-use App\Models\User;
+use App\Models\SeniBudaya;
+use App\Models\Siswa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -15,17 +17,15 @@ class TransactionAndTriggerTest extends TestCase
 
     public function test_pendaftaran_store_saves_both_tables_and_triggers_insert_log(): void
     {
-        $siswa = User::factory()->create([
+        $siswa = Siswa::factory()->create([
             'name' => 'Siswa Awal',
-            'role' => 'Siswa',
-            'nip_nis' => '10001',
+            'nis' => '10001',
             'kelas' => 'X',
             'rombel' => 'PPLG X-1',
         ]);
 
         $ekskul = Ekstrakurikuler::create([
             'nama_ekskul' => 'Futsal',
-            'kategori' => 'Ekstrakurikuler',
         ]);
 
         $response = $this->actingAs($siswa)->post(route('siswa.pendaftaran.store'), [
@@ -40,10 +40,10 @@ class TransactionAndTriggerTest extends TestCase
 
         $response->assertRedirect(route('siswa.dashboard'));
 
-        $this->assertDatabaseHas('users', [
+        $this->assertDatabaseHas('siswa', [
             'id' => $siswa->id,
             'name' => 'Siswa Diperbarui',
-            'nip_nis' => '20002',
+            'nis' => '20002',
             'kelas' => 'XI',
             'rombel' => 'PPLG XI-2',
         ]);
@@ -67,17 +67,15 @@ class TransactionAndTriggerTest extends TestCase
 
     public function test_pendaftaran_store_rolls_back_user_update_when_pendaftaran_insert_fails(): void
     {
-        $siswa = User::factory()->create([
+        $siswa = Siswa::factory()->create([
             'name' => 'Nama Asli',
-            'role' => 'Siswa',
-            'nip_nis' => '11111',
+            'nis' => '11111',
             'kelas' => 'X',
             'rombel' => 'TJKT X-1',
         ]);
 
         $ekskul = Ekstrakurikuler::create([
             'nama_ekskul' => 'Basket',
-            'kategori' => 'Ekstrakurikuler',
         ]);
 
         Pendaftaran::creating(function () {
@@ -100,10 +98,10 @@ class TransactionAndTriggerTest extends TestCase
             Pendaftaran::flushEventListeners();
         }
 
-        $this->assertDatabaseHas('users', [
+        $this->assertDatabaseHas('siswa', [
             'id' => $siswa->id,
             'name' => 'Nama Asli',
-            'nip_nis' => '11111',
+            'nis' => '11111',
             'kelas' => 'X',
             'rombel' => 'TJKT X-1',
         ]);
@@ -114,17 +112,16 @@ class TransactionAndTriggerTest extends TestCase
 
     public function test_triggers_record_update_and_delete_events_on_pendaftaran(): void
     {
-        $pembina = User::factory()->create(['role' => 'Pembina']);
-        $siswa = User::factory()->create(['role' => 'Siswa']);
-        $ekskul = Ekstrakurikuler::create([
-            'nama_ekskul' => 'Seni Tari',
-            'kategori' => 'Seni & Budaya',
+        $pembina = Pembina::factory()->create();
+        $siswa = Siswa::factory()->create();
+        $seni = SeniBudaya::create([
+            'nama_senibudaya' => 'Seni Tari',
             'pembina_id' => $pembina->id,
         ]);
 
         $pendaftaran = Pendaftaran::create([
             'siswa_id' => $siswa->id,
-            'ekskul_id' => $ekskul->id,
+            'senibudaya_id' => $seni->id,
             'tanggal_daftar' => now()->toDateString(),
             'status' => 'Menunggu',
         ]);

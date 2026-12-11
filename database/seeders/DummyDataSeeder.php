@@ -4,9 +4,11 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use App\Models\User;
+use App\Models\Pembina;
 use App\Models\Ruangan;
 use App\Models\Ekstrakurikuler;
+use App\Models\SeniBudaya;
+use App\Models\Siswa;
 use App\Models\Jadwal;
 use App\Models\Pendaftaran;
 use App\Models\Absensi;
@@ -33,15 +35,14 @@ class DummyDataSeeder extends Seeder
             );
         }
 
-        // Kaitkan ruangan_id pada Ekstrakurikuler & Jadwal yang belum memiliki ruangan_id
+        // Kaitkan ruangan_id pada Ekstrakurikuler, SeniBudaya, & Jadwal yang belum memiliki ruangan_id
         $allEkskuls = Ekstrakurikuler::with('jadwals')->get();
         foreach ($allEkskuls as $ekskul) {
             $targetRuangan = match (true) {
                 in_array($ekskul->nama_ekskul, ['Futsal', 'Basket', 'Bola Voli', 'Sepak Bola', 'Paskibra']) => $ruangans['Lapangan Olahraga Sekolah'],
                 in_array($ekskul->nama_ekskul, ['Bulu Tangkis', 'Tenis Meja', 'Karate', 'Taekwondo', 'Pencak Silat']) => $ruangans['GOR / Aula Sekolah'],
-                $ekskul->nama_ekskul === 'Seni Teater' => $ruangans['Ruang Teater 402'],
                 $ekskul->nama_ekskul === 'Broadcasting' => $ruangans['Lab Komputer & Broadcasting'],
-                in_array($ekskul->nama_ekskul, ['Seni Tari', 'Seni Suara', 'Angklung', 'Gamelan', 'Perkusi', 'Seni Musik Modern', 'Band', 'Seni Lukis']) => $ruangans['Ruang Seni & Budaya'],
+                $ekskul->nama_ekskul === 'Band' => $ruangans['Ruang Seni & Budaya'],
                 default => $ruangans['Ruang Kegiatan Sekolah'],
             };
 
@@ -56,45 +57,43 @@ class DummyDataSeeder extends Seeder
             }
         }
 
-        // 2. Akun Pembina Tambahan (tetap pertahankan pembina@ekstrakita.com sebagai pembina utama)
-        $extraPembinas = [
-            ['name' => 'Ibu Elvia Rahmawati', 'email' => 'elvia@ekstrakita.com', 'nip_nis' => '19880412001'],
-            ['name' => 'Pak Ferry Kurniawan', 'email' => 'ferry@ekstrakita.com', 'nip_nis' => '19900715002'],
-        ];
+        $allSeni = SeniBudaya::with('jadwals')->get();
+        foreach ($allSeni as $seni) {
+            $targetRuangan = $seni->nama_senibudaya === 'Seni Teater'
+                ? $ruangans['Ruang Teater 402']
+                : $ruangans['Ruang Seni & Budaya'];
 
-        foreach ($extraPembinas as $p) {
-            User::firstOrCreate(
-                ['email' => $p['email']],
-                [
-                    'name' => $p['name'],
-                    'password' => Hash::make('password'),
-                    'role' => 'Pembina',
-                    'nip_nis' => $p['nip_nis'],
-                ]
-            );
+            if (!$seni->ruangan_id) {
+                $seni->update(['ruangan_id' => $targetRuangan->id]);
+            }
+
+            foreach ($seni->jadwals as $jadwal) {
+                if (!$jadwal->ruangan_id) {
+                    $jadwal->update(['ruangan_id' => $targetRuangan->id]);
+                }
+            }
         }
 
-        // 3. Akun Siswa Dummy Tambahan
+        // 2. Akun Siswa Dummy Tambahan
         $dummyStudentsData = [
-            ['name' => 'Dimas Fajar Nugroho', 'email' => 'dimas@ekstrakita.com', 'nip_nis' => '12589790', 'kelas' => 'XI', 'rombel' => 'PPLG XI-1'],
-            ['name' => 'Farah Nabila Zahra', 'email' => 'farah@ekstrakita.com', 'nip_nis' => '12519191', 'kelas' => 'XI', 'rombel' => 'MPLB XI-2'],
-            ['name' => 'Rizky Maulana', 'email' => 'rizky@ekstrakita.com', 'nip_nis' => '12610938', 'kelas' => 'X', 'rombel' => 'HTL X-2'],
-            ['name' => 'Nadia Kusuma Putri', 'email' => 'nadia@ekstrakita.com', 'nip_nis' => '12510445', 'kelas' => 'XI', 'rombel' => 'DKV XI-1'],
-            ['name' => 'Rafi Pratama Putra', 'email' => 'rafi@ekstrakita.com', 'nip_nis' => '12610812', 'kelas' => 'X', 'rombel' => 'TJKT X-2'],
-            ['name' => 'Salsaabila Azzahra', 'email' => 'salsa@ekstrakita.com', 'nip_nis' => '12410331', 'kelas' => 'XII', 'rombel' => 'KLN XII-1'],
-            ['name' => 'Kevin Wijaya', 'email' => 'kevin@ekstrakita.com', 'nip_nis' => '12610774', 'kelas' => 'X', 'rombel' => 'PMN X-2'],
-            ['name' => 'Tania Maharani', 'email' => 'tania@ekstrakita.com', 'nip_nis' => '12410559', 'kelas' => 'XII', 'rombel' => 'PPLG XII-3'],
+            ['name' => 'Dimas Fajar Nugroho', 'email' => 'dimas@ekstrakita.com', 'nis' => '12589790', 'kelas' => 'XI', 'rombel' => 'PPLG XI-1'],
+            ['name' => 'Farah Nabila Zahra', 'email' => 'farah@ekstrakita.com', 'nis' => '12519191', 'kelas' => 'XI', 'rombel' => 'MPLB XI-2'],
+            ['name' => 'Rizky Maulana', 'email' => 'rizky@ekstrakita.com', 'nis' => '12610938', 'kelas' => 'X', 'rombel' => 'HTL X-2'],
+            ['name' => 'Nadia Kusuma Putri', 'email' => 'nadia@ekstrakita.com', 'nis' => '12510445', 'kelas' => 'XI', 'rombel' => 'DKV XI-1'],
+            ['name' => 'Rafi Pratama Putra', 'email' => 'rafi@ekstrakita.com', 'nis' => '12610812', 'kelas' => 'X', 'rombel' => 'TJKT X-2'],
+            ['name' => 'Salsaabila Azzahra', 'email' => 'salsa@ekstrakita.com', 'nis' => '12410331', 'kelas' => 'XII', 'rombel' => 'KLN XII-1'],
+            ['name' => 'Kevin Wijaya', 'email' => 'kevin@ekstrakita.com', 'nis' => '12610774', 'kelas' => 'X', 'rombel' => 'PMN X-2'],
+            ['name' => 'Tania Maharani', 'email' => 'tania@ekstrakita.com', 'nis' => '12410559', 'kelas' => 'XII', 'rombel' => 'PPLG XII-3'],
         ];
 
         $students = [];
         foreach ($dummyStudentsData as $s) {
-            $students[$s['email']] = User::firstOrCreate(
+            $students[$s['email']] = Siswa::firstOrCreate(
                 ['email' => $s['email']],
                 [
                     'name' => $s['name'],
                     'password' => Hash::make('password'),
-                    'role' => 'Siswa',
-                    'nip_nis' => $s['nip_nis'],
+                    'nis' => $s['nis'],
                     'kelas' => $s['kelas'],
                     'rombel' => $s['rombel'],
                 ]
@@ -103,7 +102,7 @@ class DummyDataSeeder extends Seeder
 
         // Ambil juga siswa bawaan UserSeeder (alya, bagas, citra) jika ada
         foreach (['alya@ekstrakita.com', 'bagas@ekstrakita.com', 'citra@ekstrakita.com'] as $email) {
-            $u = User::where('email', $email)->first();
+            $u = Siswa::where('email', $email)->first();
             if ($u) {
                 $students[$email] = $u;
             }
@@ -111,6 +110,7 @@ class DummyDataSeeder extends Seeder
 
         // 4. Pendaftaran Dummy (Diterima, Menunggu, Ditolak)
         $ekskulByName = Ekstrakurikuler::with('jadwals')->get()->keyBy('nama_ekskul');
+        $seniByName = SeniBudaya::with('jadwals')->get()->keyBy('nama_senibudaya');
 
         $registrations = [
             // Diterima
@@ -143,13 +143,18 @@ class DummyDataSeeder extends Seeder
         foreach ($registrations as $reg) {
             $student = $students[$reg['email']] ?? null;
             $ekskul = $ekskulByName[$reg['ekskul']] ?? null;
+            $seni = $seniByName[$reg['ekskul']] ?? null;
 
-            if (!$student || !$ekskul) {
+            if (!$student || (!$ekskul && !$seni)) {
                 continue;
             }
 
+            $lookup = $ekskul
+                ? ['siswa_id' => $student->id, 'ekskul_id' => $ekskul->id]
+                : ['siswa_id' => $student->id, 'senibudaya_id' => $seni->id];
+
             $pendaftaran = Pendaftaran::firstOrCreate(
-                ['siswa_id' => $student->id, 'ekskul_id' => $ekskul->id],
+                $lookup,
                 [
                     'status' => $reg['status'],
                     'tanggal_daftar' => now('Asia/Jakarta')->subDays($reg['days_ago'])->toDateString(),
@@ -157,7 +162,7 @@ class DummyDataSeeder extends Seeder
             );
 
             if ($pendaftaran->status === 'Diterima') {
-                $acceptedPairs[] = ['student' => $student, 'ekskul' => $ekskul];
+                $acceptedPairs[] = ['student' => $student, 'kegiatan' => $ekskul ?? $seni];
             }
         }
 
@@ -169,7 +174,7 @@ class DummyDataSeeder extends Seeder
         ];
 
         foreach ($acceptedPairs as $idx => $pair) {
-            $firstJadwal = $pair['ekskul']->jadwals->first();
+            $firstJadwal = $pair['kegiatan']->jadwals->first();
             if (!$firstJadwal) {
                 continue;
             }

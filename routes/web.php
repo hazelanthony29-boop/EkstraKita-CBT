@@ -9,7 +9,13 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    $role = auth()->user()?->role;
+
+    return match ($role) {
+        'Admin' => redirect()->route('admin.dashboard'),
+        'Pembina' => redirect()->route('pembina.dashboard'),
+        default => redirect()->route('siswa.dashboard'),
+    };
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 // Grup route khusus Admin: dashboard, action center, analitik, monitoring, dan ekspor laporan
@@ -59,12 +65,15 @@ Route::middleware(['auth', 'role:Pembina'])->group(function () {
 Route::middleware(['auth', 'role:Siswa'])->group(function () {
     Route::get('/siswa/dashboard', function () {
         $user = auth()->user();
-        // Ambil seluruh pendaftaran siswa beserta relasi ekskul, jadwal, pembina, dan ruangan
+        // Ambil seluruh pendaftaran siswa beserta relasi ekstrakurikuler/senibudaya, jadwal, pembina, dan ruangan
         $pendaftarans = \App\Models\Pendaftaran::with([
             'ekstrakurikuler.jadwals.ruangan',
             'ekstrakurikuler.pembina',
             'ekstrakurikuler.ruangan',
-        ])->where('siswa_id', $user->id)->get()->filter(fn ($p) => $p->ekstrakurikuler !== null);
+            'senibudaya.jadwals.ruangan',
+            'senibudaya.pembina',
+            'senibudaya.ruangan',
+        ])->where('siswa_id', $user->id)->get()->filter(fn ($p) => $p->kegiatan !== null);
 
         // Urutan dan pemetaan nama hari Inggris -> Indonesia (zona waktu WIB)
         $dayOrder = ['Senin' => 1, 'Selasa' => 2, 'Rabu' => 3, 'Kamis' => 4, 'Jumat' => 5, 'Sabtu' => 6, 'Minggu' => 7];
@@ -75,20 +84,11 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
         $hariIni = $dayMap[now('Asia/Jakarta')->format('l')] ?? 'Senin';
         $todayIdx = $dayOrder[$hariIni] ?? 1;
 
-        // Kumpulkan semua jadwal dari ekskul yang statusnya sudah Diterima dan tentukan lokasi tampilnya
+        // Kumpulkan semua jadwal dari kegiatan yang statusnya sudah Diterima dan tentukan lokasi tampilnya
         $allJadwals = $pendaftarans->where('status', 'Diterima')->flatMap(function ($p) {
-            $ekskul = $p->ekstrakurikuler;
-            return $ekskul->jadwals->map(function ($j) use ($ekskul) {
-                $j->setRelation('ekstrakurikuler', $ekskul);
-                // Prioritas lokasi: ruangan jadwal -> ruangan default ekskul -> fallback berdasarkan kategori ekskul
-                $j->lokasi_display = $j->ruangan?->nama_ruangan
-                    ?? $ekskul->ruangan?->nama_ruangan
-                    ?? match (true) {
-                        in_array($ekskul->nama_ekskul, ['Futsal', 'Basket', 'Bola Voli', 'Sepak Bola', 'Paskibra']) => 'Lapangan Olahraga Sekolah',
-                        in_array($ekskul->nama_ekskul, ['Bulu Tangkis', 'Tenis Meja', 'Karate', 'Taekwondo', 'Pencak Silat']) => 'GOR / Aula Sekolah',
-                        in_array($ekskul->nama_ekskul, ['Seni Tari', 'Seni Teater', 'Seni Suara', 'Angklung', 'Gamelan', 'Perkusi', 'Seni Musik Modern', 'Band']) => 'Ruang Seni & Budaya',
-                        default => 'Ruang Kegiatan Sekolah',
-                    };
+            $kegiatan = $p->kegiatan;
+            return $kegiatan->jadwals->map(function ($j) use ($kegiatan) {
+                $j->lokasi_display = \App\Support\KegiatanSupport::resolveLokasi($kegiatan, $j);
                 return $j;
             });
         })->values();
@@ -102,13 +102,19 @@ Route::middleware(['auth', 'role:Siswa'])->group(function () {
             return sprintf('%d-%s', $diff, $j->jam_mulai);
         })->first();
 
-        // Ambil maksimal 5 pengumuman terbaru (pengumuman umum atau khusus ekskul yang diikuti siswa), urutkan prioritasnya
+        // Ambil maksimal 5 pengumuman terbaru (pengumuman umum atau khusus kegiatan yang diikuti siswa), urutkan prioritasnya
         $acceptedEkskulIds = $pendaftarans->where('status', 'Diterima')->pluck('ekskul_id')->filter()->values();
-        $pengumumans = \App\Models\Pengumuman::with('ekstrakurikuler')
-            ->where(function ($q) use ($acceptedEkskulIds) {
-                $q->whereNull('ekskul_id');
+        $acceptedSeniIds = $pendaftarans->where('status', 'Diterima')->pluck('senibudaya_id')->filter()->values();
+        $pengumumans = \App\Models\Pengumuman::with(['ekstrakurikuler', 'senibudaya'])
+            ->where(function ($q) use ($acceptedEkskulIds, $acceptedSeniIds) {
+                $q->where(function ($umum) {
+                    $umum->whereNull('ekskul_id')->whereNull('senibudaya_id');
+                });
                 if ($acceptedEkskulIds->isNotEmpty()) {
                     $q->orWhereIn('ekskul_id', $acceptedEkskulIds);
+                }
+                if ($acceptedSeniIds->isNotEmpty()) {
+                    $q->orWhereIn('senibudaya_id', $acceptedSeniIds);
                 }
             })
             ->orderByRaw("CASE level WHEN 'Mendesak' THEN 1 WHEN 'Penting' THEN 2 ELSE 3 END")

@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Absensi;
 use App\Models\Ekstrakurikuler;
 use App\Models\Jadwal;
+use App\Models\Pembina;
 use App\Models\Pendaftaran;
 use App\Models\Pengumuman;
 use App\Models\Ruangan;
-use App\Models\User;
+use App\Models\SeniBudaya;
+use App\Models\Siswa;
+use App\Support\KegiatanSupport;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -56,7 +59,7 @@ class AdminDashboardController extends Controller
      */
     public function pengumuman(): View
     {
-        $pengumumans = Pengumuman::with('ekstrakurikuler')
+        $pengumumans = Pengumuman::with(['ekstrakurikuler', 'senibudaya'])
             ->latest()
             ->get();
 
@@ -135,20 +138,33 @@ class AdminDashboardController extends Controller
      */
     private function buildDashboardData(): array
     {
-        $ekskuls = Ekstrakurikuler::with(['pembina', 'ruangan', 'jadwals.ruangan'])
+        $ekskulItems = Ekstrakurikuler::with(['pembina', 'ruangan', 'jadwals.ruangan'])
             ->withCount([
                 'pendaftarans as diterima_count' => fn ($q) => $q->where('status', 'Diterima'),
                 'pendaftarans as menunggu_count' => fn ($q) => $q->where('status', 'Menunggu'),
                 'jadwals as jadwal_count',
             ])
-            ->orderBy('nama_ekskul')
-            ->get();
+            ->get()
+            ->map(fn ($e) => KegiatanSupport::decorate($e));
+
+        $seniItems = SeniBudaya::with(['pembina', 'ruangan', 'jadwals.ruangan'])
+            ->withCount([
+                'pendaftarans as diterima_count' => fn ($q) => $q->where('status', 'Diterima'),
+                'pendaftarans as menunggu_count' => fn ($q) => $q->where('status', 'Menunggu'),
+                'jadwals as jadwal_count',
+            ])
+            ->get()
+            ->map(fn ($s) => KegiatanSupport::decorate($s));
+
+        $countEkskulUmum = $ekskulItems->count();
+        $countSeniBudaya = $seniItems->count();
+        $ekskuls = $ekskulItems->concat($seniItems)
+            ->sortBy('nama_ekskul', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
         $totalEkskul = $ekskuls->count();
-        $countEkskulUmum = $ekskuls->where('kategori', 'Ekstrakurikuler')->count();
-        $countSeniBudaya = $ekskuls->where('kategori', 'Seni & Budaya')->count();
 
-        $totalSiswa = User::where('role', 'Siswa')->count();
+        $totalSiswa = Siswa::count();
         $siswaBerpartisipasi = Pendaftaran::where('status', 'Diterima')
             ->distinct('siswa_id')
             ->count('siswa_id');
@@ -156,13 +172,14 @@ class AdminDashboardController extends Controller
             ? (int) round(($siswaBerpartisipasi / $totalSiswa) * 100)
             : 0;
 
-        $totalPembina = User::where('role', 'Pembina')->count();
+        $totalPembina = Pembina::count();
         $totalRuangan = Ruangan::count();
         $totalMenunggu = (int) $ekskuls->sum('menunggu_count');
 
-        // Agregasi total catatan absensi dan jumlah hadir per ekskul dalam satu query
+        // Agregasi total catatan absensi dan jumlah hadir per kegiatan (ekstrakurikuler & senibudaya)
         $absensiByEkskul = DB::table('absensi')
             ->join('jadwal', 'absensi.jadwal_id', '=', 'jadwal.id')
+            ->whereNotNull('jadwal.ekskul_id')
             ->select(
                 'jadwal.ekskul_id',
                 DB::raw('COUNT(*) as total'),
@@ -170,38 +187,53 @@ class AdminDashboardController extends Controller
             )
             ->groupBy('jadwal.ekskul_id')
             ->get()
-            ->keyBy('ekskul_id');
+            ->keyBy(fn ($row) => 'ekskul:' . $row->ekskul_id);
 
-        $totalAbsensiAll = (int) $absensiByEkskul->sum('total');
-        $totalHadirAll = (int) $absensiByEkskul->sum('hadir');
+        $absensiBySeni = DB::table('absensi')
+            ->join('jadwal', 'absensi.jadwal_id', '=', 'jadwal.id')
+            ->whereNotNull('jadwal.senibudaya_id')
+            ->select(
+                'jadwal.senibudaya_id',
+                DB::raw('COUNT(*) as total'),
+                DB::raw("SUM(CASE WHEN absensi.status = 'Hadir' THEN 1 ELSE 0 END) as hadir")
+            )
+            ->groupBy('jadwal.senibudaya_id')
+            ->get()
+            ->keyBy(fn ($row) => 'senibudaya:' . $row->senibudaya_id);
+
+        $absensiStats = $absensiByEkskul->merge($absensiBySeni);
+
+        $totalAbsensiAll = (int) $absensiStats->sum('total');
+        $totalHadirAll = (int) $absensiStats->sum('hadir');
         $rataRataKehadiran = $totalAbsensiAll > 0
             ? (int) round(($totalHadirAll / $totalAbsensiAll) * 100)
             : null;
 
-        $ekskulSummaries = $ekskuls->map(function (Ekstrakurikuler $ekskul) use ($absensiByEkskul) {
-            $stat = $absensiByEkskul->get($ekskul->id);
+        $ekskulSummaries = $ekskuls->map(function ($kegiatan) use ($absensiStats) {
+            $stat = $absensiStats->get($kegiatan->kegiatan_key);
             $totalAbsen = (int) ($stat->total ?? 0);
             $hadir = (int) ($stat->hadir ?? 0);
             $persenHadir = $totalAbsen > 0 ? (int) round(($hadir / $totalAbsen) * 100) : null;
 
             return [
-                'id' => $ekskul->id,
-                'nama_ekskul' => $ekskul->nama_ekskul,
-                'kategori' => $ekskul->kategori,
-                'pembina_name' => $ekskul->pembina?->name ?? 'Belum ditugaskan',
-                'has_pembina' => $ekskul->pembina_id !== null,
-                'ruangan_name' => $ekskul->ruangan?->nama_ruangan ?? '-',
-                'jadwal_count' => (int) $ekskul->jadwal_count,
-                'diterima_count' => (int) $ekskul->diterima_count,
-                'menunggu_count' => (int) $ekskul->menunggu_count,
+                'id' => $kegiatan->id,
+                'kegiatan_key' => $kegiatan->kegiatan_key,
+                'nama_ekskul' => $kegiatan->nama_ekskul,
+                'kategori' => $kegiatan->kategori,
+                'pembina_name' => $kegiatan->pembina?->name ?? 'Belum ditugaskan',
+                'has_pembina' => $kegiatan->pembina_id !== null,
+                'ruangan_name' => $kegiatan->ruangan?->nama_ruangan ?? '-',
+                'jadwal_count' => (int) $kegiatan->jadwal_count,
+                'diterima_count' => (int) $kegiatan->diterima_count,
+                'menunggu_count' => (int) $kegiatan->menunggu_count,
                 'total_absensi' => $totalAbsen,
                 'hadir_absensi' => $hadir,
                 'persen_kehadiran' => $persenHadir,
             ];
         })->values();
 
-        // Kumpulkan temuan Action Center: bentrok ruangan, ekskul tanpa pembina/jadwal, dan antrean menumpuk
-        $allJadwals = Jadwal::with(['ekstrakurikuler', 'ruangan'])
+        // Kumpulkan temuan Action Center: bentrok ruangan, kegiatan tanpa pembina/jadwal, dan antrean menumpuk
+        $allJadwals = Jadwal::with(['ekstrakurikuler', 'senibudaya', 'ruangan'])
             ->whereNotNull('ruangan_id')
             ->orderBy('hari')
             ->orderBy('jam_mulai')
@@ -215,7 +247,7 @@ class AdminDashboardController extends Controller
             ->take(5)
             ->values();
 
-        // Susun dataset grafik jumlah anggota dan persentase kehadiran per ekskul
+        // Susun dataset grafik jumlah anggota dan persentase kehadiran per kegiatan
         $chartAnggota = [
             'labels' => $ekskulSummaries->pluck('nama_ekskul')->values()->all(),
             'diterima' => $ekskulSummaries->pluck('diterima_count')->values()->all(),
@@ -228,7 +260,7 @@ class AdminDashboardController extends Controller
             'persen' => $kehadiranRows->pluck('persen_kehadiran')->values()->all(),
         ];
 
-        $pengumumanTerbaru = Pengumuman::with('ekstrakurikuler')
+        $pengumumanTerbaru = Pengumuman::with(['ekstrakurikuler', 'senibudaya'])
             ->latest()
             ->take(5)
             ->get();
@@ -279,9 +311,9 @@ class AdminDashboardController extends Controller
                         $conflicts->push([
                             'ruangan' => $a->ruangan?->nama_ruangan ?? 'Ruangan #' . $a->ruangan_id,
                             'hari' => $a->hari,
-                            'ekskul_a' => $a->ekstrakurikuler?->nama_ekskul ?? 'Kegiatan #' . $a->ekskul_id,
+                            'ekskul_a' => $a->kegiatan_nama ?? 'Kegiatan #' . ($a->ekskul_id ?? $a->senibudaya_id),
                             'jam_a' => substr((string) $a->jam_mulai, 0, 5) . ' - ' . substr((string) $a->jam_selesai, 0, 5),
-                            'ekskul_b' => $b->ekstrakurikuler?->nama_ekskul ?? 'Kegiatan #' . $b->ekskul_id,
+                            'ekskul_b' => $b->kegiatan_nama ?? 'Kegiatan #' . ($b->ekskul_id ?? $b->senibudaya_id),
                             'jam_b' => substr((string) $b->jam_mulai, 0, 5) . ' - ' . substr((string) $b->jam_selesai, 0, 5),
                         ]);
                     }

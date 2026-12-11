@@ -59,13 +59,14 @@
                 <div class="space-y-4">
                     @foreach($pendaftarans as $daftar)
                         @php
-                            $ekskul = $daftar->ekstrakurikuler;
-                            $isEkskul = $ekskul->kategori === 'Ekstrakurikuler';
+                            $kegiatan = $daftar->kegiatan;
+                            $isEkskul = $daftar->ekskul_id !== null;
+                            $namaKegiatan = $daftar->kegiatan_nama;
                         @endphp
-                        <a href="{{ route('siswa.explore.show', $ekskul->id) }}" class="bg-white rounded-lg border border-gray-200 p-4 flex items-center hover:bg-gray-50 transition">
-                            <img src="{{ $ekskul->logo ?: 'https://images.unsplash.com/photo-1542382103-60563faedec0?auto=format&fit=crop&w=100&q=80' }}" alt="{{ $ekskul->nama_ekskul }}" class="w-12 h-12 bg-gray-200 rounded-lg mr-4 object-cover shrink-0">
+                        <a href="{{ route('siswa.explore.show', ['id' => $kegiatan->id, 'type' => $isEkskul ? 'ekstrakurikuler' : 'senibudaya']) }}" class="bg-white rounded-lg border border-gray-200 p-4 flex items-center hover:bg-gray-50 transition">
+                            <img src="{{ $kegiatan->logo ?: 'https://images.unsplash.com/photo-1542382103-60563faedec0?auto=format&fit=crop&w=100&q=80' }}" alt="{{ $namaKegiatan }}" class="w-12 h-12 bg-gray-200 rounded-lg mr-4 object-cover shrink-0">
                             <div>
-                                <h4 class="font-bold text-gray-900 text-sm">{{ $ekskul->nama_ekskul }}</h4>
+                                <h4 class="font-bold text-gray-900 text-sm">{{ $namaKegiatan }}</h4>
                                 @if($isEkskul)
                                     <span class="inline-block px-2 py-1 bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-semibold rounded mt-1">Ekstrakurikuler</span>
                                 @else

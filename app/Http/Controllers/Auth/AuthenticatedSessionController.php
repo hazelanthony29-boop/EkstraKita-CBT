@@ -44,7 +44,9 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        Auth::guard('web')->logout();
+        foreach (['admin', 'pembina', 'siswa', 'web'] as $guard) {
+            Auth::guard($guard)->logout();
+        }
 
         $request->session()->invalidate();
 

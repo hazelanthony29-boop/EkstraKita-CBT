@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Absensi;
 use App\Models\Ekstrakurikuler;
 use App\Models\Jadwal;
-use App\Models\User;
+use App\Models\Pembina;
+use App\Models\SeniBudaya;
+use App\Models\Siswa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,8 +25,8 @@ class SiswaAttendanceExportTest extends TestCase
 
     public function test_non_siswa_cannot_access_siswa_attendance_export(): void
     {
-        $pembina = User::factory()->create(['role' => 'Pembina']);
-        $admin = User::factory()->create(['role' => 'Admin']);
+        $pembina = Pembina::factory()->create();
+        $admin = Admin::factory()->create();
 
         $this->actingAs($pembina)
             ->get(route('siswa.attendance.export'))
@@ -36,23 +39,20 @@ class SiswaAttendanceExportTest extends TestCase
 
     public function test_siswa_can_export_all_attendance_records_with_info_and_summary(): void
     {
-        $siswa = User::factory()->create([
+        $siswa = Siswa::factory()->create([
             'name' => 'Budi Santoso',
-            'role' => 'Siswa',
-            'nip_nis' => '1234567890',
+            'nis' => '1234567890',
             'kelas' => 'XI',
             'rombel' => 'IPA 2',
         ]);
 
-        $otherSiswa = User::factory()->create(['role' => 'Siswa']);
+        $otherSiswa = Siswa::factory()->create();
 
         $futsal = Ekstrakurikuler::create([
             'nama_ekskul' => 'Futsal',
-            'kategori' => 'Ekstrakurikuler',
         ]);
-        $tari = Ekstrakurikuler::create([
-            'nama_ekskul' => 'Seni Tari',
-            'kategori' => 'Seni & Budaya',
+        $tari = SeniBudaya::create([
+            'nama_senibudaya' => 'Seni Tari',
         ]);
 
         $jadwalFutsal = Jadwal::create([
@@ -62,7 +62,7 @@ class SiswaAttendanceExportTest extends TestCase
             'jam_selesai' => '17:00',
         ]);
         $jadwalTari = Jadwal::create([
-            'ekskul_id' => $tari->id,
+            'senibudaya_id' => $tari->id,
             'hari' => 'Rabu',
             'jam_mulai' => '15:00',
             'jam_selesai' => '17:00',
@@ -128,9 +128,8 @@ class SiswaAttendanceExportTest extends TestCase
 
     public function test_siswa_with_no_attendance_can_still_export_csv(): void
     {
-        $siswa = User::factory()->create([
+        $siswa = Siswa::factory()->create([
             'name' => 'Siti Aminah',
-            'role' => 'Siswa',
         ]);
 
         $response = $this->actingAs($siswa)->get(route('siswa.attendance.export'));
@@ -147,7 +146,7 @@ class SiswaAttendanceExportTest extends TestCase
 
     public function test_siswa_attendance_page_displays_export_data_button(): void
     {
-        $siswa = User::factory()->create(['role' => 'Siswa']);
+        $siswa = Siswa::factory()->create();
 
         $response = $this->actingAs($siswa)->get(route('siswa.attendance'));
 
