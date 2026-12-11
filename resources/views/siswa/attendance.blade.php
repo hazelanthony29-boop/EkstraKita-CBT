@@ -13,7 +13,7 @@
             'value' => 'all',
             'label' => 'Semua',
         ]])->merge($ekskuls->map(fn ($e) => [
-            'value' => (string) $e->id,
+            'value' => (string) $e->kegiatan_key,
             'label' => $e->nama_ekskul,
         ]))->values();
 

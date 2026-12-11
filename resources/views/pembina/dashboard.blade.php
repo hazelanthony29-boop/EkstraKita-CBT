@@ -83,7 +83,7 @@
 
                 @php
                     $filterEkskuls = $ekskuls->map(fn ($e) => [
-                        'id' => (string) $e->id,
+                        'id' => (string) $e->kegiatan_key,
                         'nama' => $e->nama_ekskul,
                         'kategori' => $e->kategori,
                     ])->values();
@@ -256,9 +256,9 @@
                                     <p class="text-xs text-gray-500">{{ $daftar->siswa->rombel ?? 'Rombel belum diatur' }}</p>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <p class="text-sm font-bold text-gray-900">{{ $daftar->ekstrakurikuler->nama_ekskul ?? '-' }}</p>
-                                    <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded mt-0.5 {{ $daftar->ekstrakurikuler?->kategori === 'Ekstrakurikuler' ? 'bg-sky-50 text-[#0F172A]' : 'bg-purple-50 text-purple-700' }}">
-                                        {{ $daftar->ekstrakurikuler->kategori ?? '' }}
+                                    <p class="text-sm font-bold text-gray-900">{{ $daftar->kegiatan_nama ?? '-' }}</p>
+                                    <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded mt-0.5 {{ $daftar->kegiatan_kategori === 'Ekstrakurikuler' ? 'bg-sky-50 text-[#0F172A]' : 'bg-purple-50 text-purple-700' }}">
+                                        {{ $daftar->kegiatan_kategori ?? '' }}
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -324,8 +324,8 @@
 
                         <div class="flex items-center justify-between text-xs bg-gray-50 rounded-xl p-3">
                             <div>
-                                <p class="font-bold text-gray-900">{{ $daftar->ekstrakurikuler->nama_ekskul ?? '-' }}</p>
-                                <p class="text-gray-500">{{ $daftar->ekstrakurikuler->kategori ?? '' }}</p>
+                                <p class="font-bold text-gray-900">{{ $daftar->kegiatan_nama ?? '-' }}</p>
+                                <p class="text-gray-500">{{ $daftar->kegiatan_kategori ?? '' }}</p>
                             </div>
                             <span class="text-gray-400">{{ $daftar->tanggal_daftar ? \Carbon\Carbon::parse($daftar->tanggal_daftar)->format('d M Y') : '-' }}</span>
                         </div>

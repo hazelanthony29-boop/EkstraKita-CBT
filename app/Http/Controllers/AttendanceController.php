@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Absensi;
+use App\Models\Ekstrakurikuler;
+use App\Models\Jadwal;
+use App\Models\Pendaftaran;
+use App\Models\SeniBudaya;
+use App\Support\KegiatanSupport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use App\Models\Ekstrakurikuler;
-use App\Models\Pendaftaran;
-use App\Models\Jadwal;
-use App\Models\Absensi;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -29,8 +31,13 @@ class AttendanceController extends Controller
             'ekskuls' => $data['ekskuls'],
             'selectedEkskulId' => $data['selectedEkskulId'],
             'selectedDate' => $data['selectedDate'],
+            'todayDate' => $data['todayDate'],
+            'yesterdayDate' => $data['yesterdayDate'],
             'students' => $data['students'],
             'existingAbsensi' => $data['existingAbsensi'],
+            'yesterdayAbsensi' => $data['yesterdayAbsensi'],
+            'yesterdaySummary' => $data['yesterdaySummary'],
+            'yesterdayHasRecords' => $data['yesterdayHasRecords'],
             'jadwal' => $data['jadwal'],
         ]);
     }
@@ -67,7 +74,7 @@ class AttendanceController extends Controller
             return [
                 (string) ($idx + 1),
                 $student->name ?? '-',
-                $student->nip_nis ?: '-',
+                $student->nis ?: '-',
                 $kelasRombel !== '' ? $kelasRombel : '-',
                 $status,
             ];
@@ -120,86 +127,136 @@ class AttendanceController extends Controller
     {
         $user = Auth::user();
 
-        // Admin melihat semua ekskul; Pembina hanya melihat ekskul yang dibinanya
-        $ekskuls = $user->role === 'Admin'
-            ? Ekstrakurikuler::with('pembina')->orderBy('nama_ekskul')->get()
-            : Ekstrakurikuler::with('pembina')->where('pembina_id', $user->id)->orderBy('nama_ekskul')->get();
+        // Admin melihat semua kegiatan; Pembina hanya melihat kegiatan yang dibinanya
+        $ekskuls = KegiatanSupport::combined(['pembina'])
+            ->when($user->role !== 'Admin', fn ($c) => $c->where('pembina_id', $user->id))
+            ->sortBy('nama_ekskul', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
-        $selectedEkskulId = $request->input('ekskul_id', $ekskuls->first()->id ?? null);
-        $selectedDate = $request->input('date', date('Y-m-d'));
+        $todayDate = now('Asia/Jakarta')->toDateString();
+        $yesterdayDate = now('Asia/Jakarta')->subDay()->toDateString();
+        $selectedEkskulId = (string) $request->input('ekskul_id', $ekskuls->first()?->kegiatan_key ?? '');
+        $selectedDate = $request->input('date', $todayDate);
 
         $selectedEkskul = null;
         $students = collect();
         $existingAbsensi = [];
+        $yesterdayAbsensi = [];
         $jadwal = null;
 
-        if ($selectedEkskulId) {
-            $selectedEkskul = Ekstrakurikuler::with('pembina')->find($selectedEkskulId);
-
-            if (!$selectedEkskul) {
+        if ($selectedEkskulId !== '') {
+            $parsed = KegiatanSupport::parseKey($selectedEkskulId);
+            if (!$parsed) {
                 abort(404);
             }
 
-            // Pastikan Pembina hanya bisa mengakses atau mengekspor absensi ekskul miliknya sendiri
+            $selectedEkskul = KegiatanSupport::findOrFail($parsed['type'], $parsed['id'], ['pembina']);
+            $selectedEkskulId = $selectedEkskul->kegiatan_key;
+
+            // Pastikan Pembina hanya bisa mengakses atau mengekspor absensi kegiatan miliknya sendiri
             if ($enforceOwnership && $user->role === 'Pembina' && $selectedEkskul->pembina_id !== $user->id) {
                 abort(403, 'Unauthorized access.');
             }
 
-            $studentIds = Pendaftaran::where('ekskul_id', $selectedEkskulId)
+            $studentIds = Pendaftaran::where($parsed['column'], $selectedEkskul->id)
                 ->where('status', 'Diterima')
                 ->pluck('siswa_id');
 
-            $students = \App\Models\User::whereIn('id', $studentIds)
+            $students = \App\Models\Siswa::whereIn('id', $studentIds)
                 ->orderBy('name')
                 ->get();
 
-            $jadwal = Jadwal::where('ekskul_id', $selectedEkskulId)->first();
+            $jadwal = Jadwal::where($parsed['column'], $selectedEkskul->id)->first();
 
             if ($jadwal) {
                 $absensi = Absensi::where('jadwal_id', $jadwal->id)
                     ->whereDate('tanggal_absen', $selectedDate)
                     ->get();
                 $existingAbsensi = $absensi->keyBy('siswa_id')->map->status->toArray();
+
+                $yesterdayAbsensi = Absensi::where('jadwal_id', $jadwal->id)
+                    ->whereDate('tanggal_absen', $yesterdayDate)
+                    ->get()
+                    ->keyBy('siswa_id')
+                    ->map->status
+                    ->toArray();
             }
         }
+
+        $yesterdaySummary = $this->summarizeAttendance($students, $yesterdayAbsensi);
 
         return [
             'ekskuls' => $ekskuls,
             'selectedEkskul' => $selectedEkskul,
             'selectedEkskulId' => $selectedEkskulId,
             'selectedDate' => $selectedDate,
+            'todayDate' => $todayDate,
+            'yesterdayDate' => $yesterdayDate,
             'students' => $students,
             'existingAbsensi' => $existingAbsensi,
+            'yesterdayAbsensi' => $yesterdayAbsensi,
+            'yesterdaySummary' => $yesterdaySummary,
+            'yesterdayHasRecords' => count($yesterdayAbsensi) > 0,
             'jadwal' => $jadwal,
         ];
     }
 
     /**
-     * Menyimpan atau memperbarui data absensi siswa untuk ekskul dan tanggal tertentu.
+     * Menghitung ringkasan status absensi untuk daftar siswa tertentu.
+     *
+     * @return array<string, int>
+     */
+    private function summarizeAttendance(Collection $students, array $absensiMap): array
+    {
+        $summary = [
+            'Hadir' => 0,
+            'Izin' => 0,
+            'Sakit' => 0,
+            'Alpa' => 0,
+            'Belum Diisi' => 0,
+        ];
+
+        foreach ($students as $student) {
+            $status = $absensiMap[$student->id] ?? 'Belum Diisi';
+            if (array_key_exists($status, $summary)) {
+                $summary[$status]++;
+            } else {
+                $summary['Belum Diisi']++;
+            }
+        }
+
+        return $summary;
+    }
+
+    /**
+     * Menyimpan atau memperbarui data absensi siswa untuk kegiatan dan tanggal tertentu.
      */
     public function store(Request $request)
     {
         $request->validate([
-            'ekskul_id' => 'required|exists:ekstrakurikuler,id',
+            'ekskul_id' => 'required|string',
             'date' => 'required|date',
-            'attendance' => 'required|array'
+            'attendance' => 'required|array',
         ]);
 
-        $user = Auth::user();
-        if ($user->role === 'Pembina') {
-            $ekskul = Ekstrakurikuler::findOrFail($request->ekskul_id);
-            if ($ekskul->pembina_id !== $user->id) {
-                abort(403, 'Unauthorized access.');
-            }
+        $parsed = KegiatanSupport::parseKey((string) $request->ekskul_id);
+        if (!$parsed) {
+            abort(404);
         }
 
-        $jadwal = Jadwal::where('ekskul_id', $request->ekskul_id)->first();
+        $kegiatan = KegiatanSupport::findOrFail($parsed['type'], $parsed['id']);
+
+        $user = Auth::user();
+        if ($user->role === 'Pembina' && $kegiatan->pembina_id !== $user->id) {
+            abort(403, 'Unauthorized access.');
+        }
+
+        $jadwal = Jadwal::where($parsed['column'], $kegiatan->id)->first();
 
         if (!$jadwal) {
-            return back()->with('error', 'Tidak ada jadwal untuk ekstrakurikuler ini.');
+            return back()->with('error', 'Tidak ada jadwal untuk kegiatan ini.');
         }
 
-        // Gunakan updateOrCreate agar input ulang di tanggal yang sama memperbarui status, bukan membuat duplikat
         foreach ($request->attendance as $siswa_id => $status) {
             if ($status) {
                 Absensi::updateOrCreate(
@@ -225,14 +282,14 @@ class AttendanceController extends Controller
     {
         $user = Auth::user();
 
-        $ekskuls = Pendaftaran::with('ekstrakurikuler')
+        $ekskuls = Pendaftaran::with(['ekstrakurikuler', 'senibudaya'])
             ->where('siswa_id', $user->id)
             ->where('status', 'Diterima')
             ->get()
-            ->pluck('ekstrakurikuler')
+            ->map(fn ($p) => $p->kegiatan ? KegiatanSupport::decorate($p->kegiatan) : null)
             ->filter()
-            ->unique('id')
-            ->sortBy('nama_ekskul')
+            ->unique('kegiatan_key')
+            ->sortBy('nama_ekskul', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
         $allAbsensi = $this->getSiswaAbsensi($user->id);
@@ -269,12 +326,20 @@ class AttendanceController extends Controller
         }
 
         $selectedEkskulId = (string) $request->input('ekskul_id', 'all');
-        if ($selectedEkskulId !== 'all' && !$ekskuls->contains(fn ($e) => (string) $e->id === $selectedEkskulId)) {
-            $selectedEkskulId = 'all';
+        if ($selectedEkskulId !== 'all') {
+            $parsedFilter = KegiatanSupport::parseKey($selectedEkskulId);
+            $normalizedFilter = $parsedFilter
+                ? (($parsedFilter['type'] === 'senibudaya' ? 'senibudaya:' : 'ekskul:') . $parsedFilter['id'])
+                : null;
+            if (!$normalizedFilter || !$ekskuls->contains(fn ($e) => $e->kegiatan_key === $normalizedFilter)) {
+                $selectedEkskulId = 'all';
+            } else {
+                $selectedEkskulId = $normalizedFilter;
+            }
         }
 
         $filteredAbsensi = $allAbsensi->filter(function ($a) use ($selectedEkskulId, $selectedMonth) {
-            if ($selectedEkskulId !== 'all' && (string) $a->jadwal->ekskul_id !== $selectedEkskulId) {
+            if ($selectedEkskulId !== 'all' && $a->jadwal->kegiatan_key !== $selectedEkskulId) {
                 return false;
             }
             if ($selectedMonth !== 'all' && $a->tanggal_absen->format('Y-m') !== $selectedMonth) {
@@ -343,7 +408,7 @@ class AttendanceController extends Controller
             // Header informasi biodata siswa
             $writeRow(['Laporan Kehadiran Siswa EkstraKita']);
             $writeRow(['Nama Siswa', $user->name ?? '-']);
-            $writeRow(['NIS', $user->nip_nis ?: '-']);
+            $writeRow(['NIS', $user->nis ?: '-']);
             $writeRow(['Kelas / Rombel', $kelasRombel !== '' ? $kelasRombel : '-']);
             $writeRow(['Tanggal Export', now('Asia/Jakarta')->format('d M Y H:i') . ' WIB']);
             $writeRow([]);
@@ -380,12 +445,12 @@ class AttendanceController extends Controller
      */
     private function getSiswaAbsensi(int $siswaId): Collection
     {
-        return Absensi::with(['jadwal.ekstrakurikuler'])
+        return Absensi::with(['jadwal.ekstrakurikuler', 'jadwal.senibudaya'])
             ->where('siswa_id', $siswaId)
             ->orderByDesc('tanggal_absen')
             ->orderByDesc('id')
             ->get()
-            ->filter(fn ($a) => $a->jadwal && $a->jadwal->ekstrakurikuler)
+            ->filter(fn ($a) => $a->jadwal && $a->jadwal->kegiatan)
             ->values();
     }
 
@@ -426,8 +491,8 @@ class AttendanceController extends Controller
 
         return [
             'tanggal' => $tanggalFormatted,
-            'nama_kegiatan' => $absensi->jadwal->ekstrakurikuler->nama_ekskul,
-            'kategori' => $absensi->jadwal->ekstrakurikuler->kategori,
+            'nama_kegiatan' => $absensi->jadwal->kegiatan_nama,
+            'kategori' => $absensi->jadwal->kegiatan_kategori,
             'status_label' => match ($absensi->status) {
                 'Hadir' => 'Hadir',
                 'Alpa' => 'Tidak Hadir',
